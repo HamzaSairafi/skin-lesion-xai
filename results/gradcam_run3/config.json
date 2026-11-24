@@ -1,0 +1,72 @@
+{
+  "data_root": "/tmp/isic2017",
+  "input_root": "/kaggle/input",
+  "raw_dir": "/tmp/isic2017",
+  "work_dir": "/kaggle/working/outputs",
+  "cache_dir": "/tmp/cache",
+  "hash_size": 8,
+  "hash_max_distance": 5,
+  "n_folds": 5,
+  "val_fraction": 0.125,
+  "folds_to_run": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "seed": 42,
+  "cache_size": 256,
+  "image_size": 224,
+  "crop_scale": [
+    0.6,
+    1.0
+  ],
+  "arch": "resnet50",
+  "pretrained": true,
+  "dropout": 0.2,
+  "imbalance": "weighted_ce",
+  "epochs": 40,
+  "batch_size": 32,
+  "lr": 0.0003,
+  "weight_decay": 0.0001,
+  "warmup_epochs": 1,
+  "patience": 12,
+  "select_from_epoch": 5,
+  "amp": true,
+  "num_workers": 4,
+  "label_smoothing": 0.0,
+  "stage1_dir": null,
+  "cam_threshold": 0.5,
+  "iou_thresholds": [
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+  ],
+  "centre_sigma": 0.25,
+  "curve_steps": 100,
+  "blur_kernel": 11,
+  "blur_sigma": 5.0,
+  "sanity_blocks": [
+    "fc",
+    "layer4",
+    "layer3",
+    "layer2",
+    "layer1",
+    "conv1"
+  ],
+  "eval_batch_size": 32,
+  "eval_limit": null,
+  "n_examples": 4,
+  "classes": [
+    "MEL",
+    "SK",
+    "NV"
+  ]
+}
