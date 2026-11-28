@@ -94,6 +94,10 @@
             "description": "invalid_request (missing, unknown or duplicate field, malformed multipart, invalid target)",
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
           },
+          "403": {
+            "description": "invalid_request (Host or Origin rejected before parsing)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
           "413": {
             "description": "image_too_large (file/body or decoded bounds)",
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
@@ -150,6 +154,10 @@
           },
           "409": {
             "description": "model_changed or image_changed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "403": {
+            "description": "invalid_request (Host or Origin rejected before parsing)",
             "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
           },
           "413": {
@@ -239,7 +247,7 @@
           "fold": {"oneOf":[{"type":"integer","minimum":0,"maximum":4},{"type":"null"}]},
           "epoch": {"oneOf":[{"type":"integer","minimum":0},{"type":"null"}]},
           "validationMacroAuc": {"oneOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]},
-          "classes": {"type":"array","items":{"type":"string","enum":["MEL","SK","NV"]},"minItems":3,"maxItems":3},
+          "classes": {"type":"array","prefixItems":[{"const":"MEL"},{"const":"SK"},{"const":"NV"}],"items":false,"minItems":3,"maxItems":3},
           "device": {"type":"string","enum":["cpu","cuda"]}
         },
         "required": ["modelId","label","architecture","runId","fold","epoch","validationMacroAuc","classes","device"],
@@ -268,12 +276,12 @@
           "predictedClass": {"type":"string","enum":["MEL","SK","NV"]},
           "scores": {
             "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {"classId":{"type":"string","enum":["MEL","SK","NV"]},"score":{"type":"number","minimum":0,"maximum":1}},
-              "required": ["classId","score"],
-              "additionalProperties": false
-            },
+            "prefixItems": [
+              {"type":"object","properties":{"classId":{"const":"MEL"},"score":{"type":"number","minimum":0,"maximum":1}},"required":["classId","score"],"additionalProperties":false},
+              {"type":"object","properties":{"classId":{"const":"SK"},"score":{"type":"number","minimum":0,"maximum":1}},"required":["classId","score"],"additionalProperties":false},
+              {"type":"object","properties":{"classId":{"const":"NV"},"score":{"type":"number","minimum":0,"maximum":1}},"required":["classId","score"],"additionalProperties":false}
+            ],
+            "items": false,
             "minItems": 3,
             "maxItems": 3
           }
@@ -404,16 +412,12 @@
                         "balanced_accuracy": {"type":"number","minimum":0,"maximum":1},
                         "byClass": {
                           "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "classId": {"type":"string","enum":["MEL","SK","NV"]},
-                              "auc": {"type":"number","minimum":0,"maximum":1},
-                              "recall": {"type":"number","minimum":0,"maximum":1}
-                            },
-                            "required": ["classId","auc","recall"],
-                            "additionalProperties": false
-                          },
+                          "prefixItems": [
+                            {"type":"object","properties":{"classId":{"const":"MEL"},"auc":{"type":"number","minimum":0,"maximum":1},"recall":{"type":"number","minimum":0,"maximum":1}},"required":["classId","auc","recall"],"additionalProperties":false},
+                            {"type":"object","properties":{"classId":{"const":"SK"},"auc":{"type":"number","minimum":0,"maximum":1},"recall":{"type":"number","minimum":0,"maximum":1}},"required":["classId","auc","recall"],"additionalProperties":false},
+                            {"type":"object","properties":{"classId":{"const":"NV"},"auc":{"type":"number","minimum":0,"maximum":1},"recall":{"type":"number","minimum":0,"maximum":1}},"required":["classId","auc","recall"],"additionalProperties":false}
+                          ],
+                          "items": false,
                           "minItems": 3,
                           "maxItems": 3
                         }

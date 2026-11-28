@@ -1,6 +1,6 @@
 # Specification Quality Checklist: LesionCAM Research and Analysis Application
 
-**Purpose** Review the feature requirements before team approval and technical planning.  
+**Purpose** Record the requirements review for the approved feature.
 **Created** 2026-11-28 · **Feature** [Unified application specification](../spec.md)
 
 ## Content Quality
@@ -35,4 +35,4 @@ Reviewed against Constitution v1.0.0. No conflict found. Q1–Q6 are resolved. I
 and frontend tests. The numeric boundaries in Q3 and Q6 are planning decisions requiring
 local evidence. No application performance or parity measurement has been claimed.
 
-Checked items record requirements quality. Team approval of the specification remains pending.
+Checked items record requirements quality. Specification approval is recorded in `756e484`.

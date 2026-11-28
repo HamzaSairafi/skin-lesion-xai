@@ -1,6 +1,6 @@
 # Feature Specification: LesionCAM Research and Analysis Application
 
-**Branch** `app-development` · **Created** 2026-11-28 · **Status** Draft for team approval  
+**Branch** `app-development` · **Created** 2026-11-28 · **Status** Approved (commit `756e484`)
 **Basis** LesionCAM Constitution v1.0.0, the Run 3 research baseline, and the six recorded decisions below.
 
 Team members and the instructor need to ask two distinct questions during a local demonstration.
@@ -147,7 +147,7 @@ Tests MUST be automated for all three application layers. Fixes require regressi
 | Q5 · In-flight changes | Disable changes while processing and restore controls after success or failure. |
 | Q6 · Parity and performance | Exact class and target agreement. Justify score and map tolerances on local reference fixtures during planning. Measure inference performance. No mandatory time target without evidence. |
 
-No unresolved product choice blocks specification review. The numeric upload limits and comparison tolerances remain open by agreement until technical planning. The winning artifact and exact gallery members depend on reproduction and authorization. Team approval of this specification is required before planning.
+The team approved this specification in `756e484`. Gate U and Gate P require measured upload limits and numerical tolerances before dependent work. The winning artifact and exact gallery members depend on reproduction and authorization.
 
 ### Out of scope
 

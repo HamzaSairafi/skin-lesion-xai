@@ -13,6 +13,25 @@ Flask reads immutable local inputs and produces request-scoped results. React ow
 | Gallery example · curated content | Stable sample ID, source and source ID, authorization basis/attribution, ground-truth class, fold, relationship to the active checkpoint, image URL. Six unique entries, exactly two per class. | Image bytes are team-authorized static assets. Join fold membership to the current profile; use unknown when a replacement's membership is unverified. Dataset label never supplies a prediction. |
 | Historical dashboard · offline results | Experiment ID run3, five test folds, named sections/series with finite numbers, class, aggregation, unit and reference as appropriate. Each independently parsed source is either verified or has an error. | Rows originate from the committed CSVs/configs. No dependency on model loading, gallery or current analysis. |
 
+## Field references
+
+The following keys name the constraints in the table above for task traceability. Names for
+offline or client-side fields are logical references. The OpenAPI contract defines wire names
+and nesting. Policy.maxBodyBytes bounds the complete multipart envelope on the server.
+
+| Entity in the table | Field references |
+| --- | --- |
+| Reproduction | `Reproduction.runId`, `Reproduction.sourceRevision`, `Reproduction.environment`, `Reproduction.originalConfig`, `Reproduction.effectiveConfig`, `Reproduction.dataDigest`, `Reproduction.splitDigest`, `Reproduction.candidates`, `Reproduction.winner` |
+| Candidate | `Candidate.fold`, `Candidate.epoch`, `Candidate.validationMacroAuc`, `Candidate.checkpointDigest` |
+| Profile | `Profile.architecture`, `Profile.dropout`, `Profile.headShape`, `Profile.classes`, `Profile.cacheSize`, `Profile.imageSize`, `Profile.preprocessing`, `Profile.targetModule`, `Profile.artifactPath`, `Profile.artifactDigest` |
+| Model | `Model.modelId`, `Model.label`, `Model.architecture`, `Model.runId`, `Model.fold`, `Model.epoch`, `Model.validationMacroAuc`, `Model.classes`, `Model.device`, `Model.error` |
+| Image | `Image.format`, `Image.bytes`, `Image.width`, `Image.height`, `Image.imageId` |
+| Policy | `Policy.maxBytes`, `Policy.maxWidth`, `Policy.maxHeight`, `Policy.maxPixels`, `Policy.maxBodyBytes` |
+| Classification | `Classification.modelId`, `Classification.imageId`, `Classification.scores`, `Classification.predictedClass` |
+| Explanation | `Explanation.target`, `Explanation.status`, `Explanation.width`, `Explanation.height`, `Explanation.map`, `Explanation.pngBase64`, `Explanation.error`, `Explanation.opacity` |
+| Gallery | `Gallery.examples`, `Gallery.id`, `Gallery.source`, `Gallery.sourceId`, `Gallery.permission`, `Gallery.label`, `Gallery.fold`, `Gallery.relationship`, `Gallery.imageUrl` |
+| Research | `Research.experiment`, `Research.foldCount`, `Research.sections`, `Research.status`, `Research.rows`, `Research.classId`, `Research.aggregation`, `Research.unit`, `Research.reference`, `Research.error` |
+
 ## Interaction states
 
 Selecting an image clears the old analysis and creates a preview. Explicit Analyze moves ready → processing → classified, classified with explanation error, or failed. A classified result may have an empty map. A target request preserves the classification, locks changes, then stores only its matching target result or explanation error. Retrying the explanation resends the current image and IDs. A model identity mismatch invalidates use of the old classification for a new explanation and invites a fresh Analyze; do not combine two checkpoints. Every terminal state releases the processing lock. Navigation/unmount discards stale completions and releases resources. Dashboard retry rereads independent source results.

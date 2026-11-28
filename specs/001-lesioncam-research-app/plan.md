@@ -3,9 +3,7 @@
 **Branch** `app-development` · **Date** 2026-11-28 · **Feature** [Approved specification](spec.md)
 
 The feature pointer resolves to `specs/001-lesioncam-research-app`. HEAD at planning was
-`756e484` (specification approval), descended from Run 3 at `77ef5b3`. The approval commit
-and the team's planning request supersede the draft-status text still present in the spec
-and its checklist. The checklist has 16 reviewed items.
+`756e484` (specification approval), descended from Run 3 at `77ef5b3`. The spec and checklist now reference that approval. The checklist has 16 reviewed items.
 
 ## Summary
 
@@ -131,6 +129,23 @@ permission, identity, class, membership and relationship. Verify authorized byte
 recorded IDs and restrict file serving to manifest entries. Fetch the original into a Blob and
 submit it exactly as an upload. After a supported model change recompute or mark the relationship
 unknown. Dataset availability or the code dataset's license alone cannot establish sample rights.
+
+## Task-generation review corrections
+
+The public contract enforces three ordered positions for model classes, scores and dashboard
+classification rows. Validate order again at the producer and consumer boundaries and test
+invalid permutations. Gate U uses a standalone browser and multipart probe through native-size
+PNG, Base64, response decoding and overlay rendering. Gate P uses the existing offline research
+path with the reproduced winner. Neither probe imports the unfinished application.
+
+For the two inference POSTs, enforce an exact configured loopback Host/port and, when supplied,
+an exact approved loopback Origin (scheme, host, port) before reading multipart data or loading
+pixels. Reject foreign, malformed and literal null origins. Direct local clients may omit Origin
+with a valid Host. Ignore forwarded host headers. Use the production loopback origin and the
+actual configured Vite loopback development origin. Vite must preserve the browser Origin and
+forward a permitted Host. Return the contract's 403 invalid_request for either mismatch. This
+small request check complements the loopback bind and requires no authentication or CORS package.
+[Flask host guidance](https://flask.palletsprojects.com/en/stable/web-security/#host-header-validation)
 
 ## Sequencing and verification
 
