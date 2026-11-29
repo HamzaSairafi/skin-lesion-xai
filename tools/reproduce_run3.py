@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -96,10 +97,19 @@ def validation_auc(raw):
     return score
 
 
+def epoch_number(raw):
+    if type(raw) is int and raw >= 0:
+        return raw
+    if isinstance(raw, str) and re.fullmatch(r"[0-9]+", raw):
+        return int(raw)
+    raise ValueError(f"Invalid epoch: {raw!r}")
+
+
 def eligible_epoch(history, first_epoch):
+    first_epoch = epoch_number(first_epoch)
     epochs = {}
     for row in history:
-        epoch = int(row["epoch"])
+        epoch = epoch_number(row["epoch"])
         if epoch in epochs:
             raise ValueError("Duplicate epoch in validation history")
         epochs[epoch] = validation_auc(row["macro_auc"])
@@ -401,7 +411,15 @@ def main():
         mode.add_argument("--dataset", type=Path, required=True)
         mode.add_argument("--work-dir", type=Path, required=True)
     audit.add_argument("--cache-dir", type=Path, required=True)
+    training = modes.add_parser("train", help="Verify preparation and reproduce the five baseline folds")
+    training.add_argument("--work-dir", type=Path, required=True)
+    training.add_argument("--preflight-only", action="store_true")
+    training.add_argument("--restart-incomplete", action="store_true")
     args = parser.parse_args()
+    if args.mode == "train":
+        from tools.run3_training import run_training
+        run_training(args.work_dir.resolve(), args.preflight_only, args.restart_incomplete)
+        return
     dataset, work = args.dataset.resolve(), args.work_dir.resolve()
     if args.mode == "record-input":
         inventory(dataset, work)

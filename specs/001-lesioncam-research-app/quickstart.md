@@ -96,6 +96,34 @@ fresh paths for a retry and preserve any previous failure report.
 audit also writes `folds/splits.csv` and `effective-config.json`. Preparation
 does not start training.
 
+### Reproduce the five Stage 1 folds
+
+Run from the repository root in the verified CUDA environment:
+
+```powershell
+$env:TORCH_HOME = Join-Path $PWD 'outputs/setup/torch'
+$run = 'outputs/reproductions/run3-repro'
+& .\.venv-cuda\Scripts\python.exe -u -m tools.reproduce_run3 train --work-dir $run 2>&1 |
+    Tee-Object (Join-Path $run ("training-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + ".log"))
+if ($LASTEXITCODE) { throw "Run 3 training exited with code $LASTEXITCODE" }
+```
+
+Add `--preflight-only` to verify the input digests, rebuild a temporary reference
+cache and run the controlled CUDA workload by itself. The full command reruns
+these checks, then calls the original trainer for each fold in sequence.
+The controlled workload writes resource observations and discards its model.
+On Windows, spawned workers reopen the verified NumPy cache read-only by path.
+This keeps the original worker count and image data while avoiding a separate
+pickle of the entire array for each worker.
+
+After an interruption, inspect the process and the log before running the command
+again. The runner checks every completed fold against its recorded hashes and
+validates its history, checkpoint and predictions. After confirming the previous
+process has exited, clear a stale `training.lock` left by forced termination.
+Use `--restart-incomplete` to move an unverified fold aside and restart it from
+epoch zero. A different reproduction identity requires a separate run directory.
+`training-report.json` records per-fold verification and timing.
+
 ### Activate a reproduced checkpoint
 
 For ordinary use, copy the validation-selected winner and its activation manifest to
