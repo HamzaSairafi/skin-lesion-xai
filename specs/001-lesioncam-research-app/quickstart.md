@@ -88,6 +88,9 @@ Open `http://127.0.0.1:5000/` for analysis and `http://127.0.0.1:5000/research` 
 dashboard. During frontend development, start `npm.cmd --prefix frontend run dev -- --host 127.0.0.1`
 in a second terminal and use the printed local address. Vite forwards /api to port 5000.
 The normal demonstration serves the built assets through Flask.
+If the host reserves port 5000, set `LESIONCAM_PORT` in both terminals and pass
+that same port to Flask with `--port`. Use the chosen port in the Flask URLs.
+Vite continues to listen on port 5173 and proxies to the configured Flask port.
 
 ## Verify the installation
 

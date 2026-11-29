@@ -1,4 +1,10 @@
 __pycache__/
+.venv/
+.venv-cpu/
+.venv-cuda/
+node_modules/
+/frontend/dist/
+.pytest_cache/
 *.pyc
 .ipynb_checkpoints/
 outputs/

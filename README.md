@@ -51,7 +51,7 @@ These are planned methods, not completed experiments. Exact experimental setting
 | Programming | Python |
 | Models and training | PyTorch, torchvision |
 | Candidate architectures | ResNet-50, EfficientNet-B0 |
-| Explainability | pytorch-grad-cam |
+| Explainability | Custom Grad-CAM in `lesioncam/gradcam.py` |
 | Image and tabular processing | Pillow, NumPy, pandas |
 | Metrics and evaluation | scikit-learn |
 | Training environment | Kaggle Notebooks with GPU |
@@ -60,7 +60,71 @@ These are planned methods, not completed experiments. Exact experimental setting
 
 Implementation tasks, decisions, and progress are tracked in [GitHub Issues](../../issues).
 
-**Current status: Planning / repository setup.** No implementation has been committed.
+### Local application foundation
+
+The application and offline research have separate entry points.
+
+| Directory | Purpose |
+| --- | --- |
+| `lesioncam/`, `notebooks/`, `kaggle/` | Existing research pipeline and reproducibility settings |
+| `results/` | Historical Run 3 training and explanation results |
+| `backend/`, `frontend/` | Local Flask and React application foundation and tests |
+| `tools/probes/` | Conventions for collecting upload and inference evidence |
+| `specs/001-lesioncam-research-app/` | Approved specification, design, contract and task status |
+
+Use Python 3.12 with separate CPU and CUDA environments and Node 24 with npm.
+The [local guide](specs/001-lesioncam-research-app/quickstart.md) describes setup,
+checkpoint acquisition and the checks planned for the full demonstration. Use
+the trusted reproduction record to verify any checkpoint received from the team.
+The five-fold reproduction, authorized gallery assets, measured upload policy
+and reference parity evidence are outstanding.
+
+#### Run the foundation shells
+
+With the installed project environments, run these commands from the repository
+root in separate PowerShell terminals. Set the same port in both terminals. This
+Windows host reserves port 5000, so the live check used 5001.
+
+```powershell
+$env:LESIONCAM_PORT = '5001'
+& .\.venv-cpu\Scripts\python.exe -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
+```
+
+```powershell
+$env:LESIONCAM_PORT = '5001'
+$nodeDir = Get-ChildItem outputs/setup/node -Directory -Filter 'node-v24*' | Select-Object -First 1
+$env:Path = "$($nodeDir.FullName);$env:Path"
+npm.cmd --prefix frontend run dev
+```
+
+Visit `http://127.0.0.1:5173/` or `http://127.0.0.1:5173/research`.
+The shell pages link to each other and can check backend health through the
+development proxy. Flask reports an unavailable model and null upload limits.
+The complete-application commands in the local guide apply after their
+implementation prerequisites are met.
+
+Foundation checks use `python -m pytest -q` from the isolated Python environment,
+`npm.cmd --prefix frontend test -- --run`, and
+`npm.cmd --prefix frontend run build`. The frontend lock was checked with
+`npm.cmd --prefix frontend ci`. CPU and CUDA imports and ResNet-50 forward/backward
+execution were verified on Python 3.12.16. The installed CPU environment uses
+the candidate configuration in `requirements.in` and the official CPU wheel pair.
+The complementary CPU lock and its clean-install check belong to T049.
+
+The CUDA training lock was verified by a clean reinstall on Windows x64 and
+a second forward/backward pass. To reproduce that install with uv:
+
+```powershell
+uv pip install --index-strategy unsafe-best-match --python .venv-cuda/Scripts/python.exe --index-url https://pypi.org/simple -r requirements-cu128.txt -r requirements-test.txt -r requirements-research.txt
+```
+
+Local version and test records are in `outputs/setup/`, including lock hashes
+in `training-env.json`.
+
+Spec Kit tracks work from the approved specification through planning, task
+execution and verification. Follow the `After` prerequisites in the
+[task list](specs/001-lesioncam-research-app/tasks.md) and leave incomplete
+work unchecked.
 
 ## Team
 
