@@ -1,0 +1,41 @@
+.research-dashboard {
+  max-width: 84rem;
+  margin: 2rem auto;
+  padding-inline: clamp(.75rem, 4vw, 3rem);
+  color: #172939;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.research-dashboard h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.15; }
+.research-dashboard section { border-top: 1px solid #cbd7df; margin-top: 2rem; }
+.research-dashboard p { max-width: 76ch; }
+.research-dashboard [role="alert"] { color: #8d2520; }
+.research-dashboard button { padding: .4rem .8rem; }
+
+.research-means {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: .75rem;
+}
+
+.research-means div { padding: .8rem 1rem; background: #eef4f8; }
+.research-means dd { margin: .15rem 0 0; font-size: 1.5rem; font-weight: 650; }
+.research-finding { padding-left: .75rem; border-left: 3px solid #9a4318; font-weight: 600; }
+.research-table { overflow-x: auto; }
+.research-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.research-table caption { text-align: left; font-weight: 650; margin: .5rem 0; }
+.research-table th, .research-table td { padding: .55rem .75rem; border-bottom: 1px solid #dae3e9; }
+.research-table th { text-align: left; }
+.research-table td { text-align: right; white-space: nowrap; }
+.research-table thead { background: #eef4f8; }
+.research-table tbody tr:nth-child(even) { background: #f7f9fb; }
+.research-table:focus-visible { outline: 2px solid #124b91; outline-offset: 2px; }
+
+.curve-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
+.curve-charts figure { margin: 0; border: 1px solid #cbd7df; padding: .75rem; }
+.curve-charts figcaption { font-weight: 650; }
+.curve-charts svg { display: block; width: 100%; fill: currentColor; font-size: 12px; }
+.curve-grid { stroke: #d6dfe6; }
+.curve-axis { stroke: currentColor; fill: none; }
+.curve-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; padding: 0; }
+.curve-legend span { display: inline-block; width: 1.5rem; border-top-width: 2px; vertical-align: middle; margin-right: .4rem; }

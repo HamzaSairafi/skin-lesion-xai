@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { Shell } from '../src/Shell.jsx'
 import { apiJson } from '../src/api.js'
 
-test.each([['/', 'Image analysis'], ['/research', 'Research dashboard']])(
+test.each([['/', 'Image analysis'], ['/research', 'Historical Run 3 results']])(
   'renders the shell at %s',
   (pathname, title) => {
     render(<Shell pathname={pathname} />)

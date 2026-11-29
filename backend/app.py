@@ -4,6 +4,8 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from .research import research
+
 
 INFERENCE_PATHS = {"/api/analyze", "/api/explain"}
 
@@ -58,4 +60,5 @@ def create_app():
             "message": "No trained model is available in this application build.",
         })
 
+    app.register_blueprint(research)
     return app

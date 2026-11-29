@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiJson } from './api.js'
+import { ResearchDashboard } from './ResearchDashboard.jsx'
 
 export function Shell({ pathname = window.location.pathname }) {
   const [status, setStatus] = useState(null)
@@ -23,12 +24,12 @@ export function Shell({ pathname = window.location.pathname }) {
         {' · '}
         <a href="/research" aria-current={research ? 'page' : undefined}>Research</a>
       </nav>
-      <main>
-        <h1>{research ? 'Research dashboard' : 'Image analysis'}</h1>
+      {research ? <ResearchDashboard /> : <main>
+        <h1>Image analysis</h1>
         <p>Available in a later application batch.</p>
         <button onClick={checkBackend} disabled={status?.pending}>Check backend</button>
         {status && <p role={status.error ? 'alert' : 'status'}>{status.message}</p>}
-      </main>
+      </main>}
     </>
   )
 }

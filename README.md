@@ -4,18 +4,20 @@ An academic research project exploring **explainable AI (XAI)** for dermoscopic 
 
 ## Overview
 
-A classifier's prediction alone does not show whether it relied on meaningful lesion features or incidental artifacts such as a ruler, ink marking, or hair. This project will classify dermoscopic images into three categories—**melanoma**, **seborrheic keratosis**, and **benign nevus**—and generate **Grad-CAM** heatmaps to visualize regions influencing predictions.
+A classifier can rely on lesion features or incidental artifacts such as a ruler, ink marking, or hair. The completed Run 3 experiment classified dermoscopic images as **melanoma**, **seborrheic keratosis**, or **benign nevus** and used **Grad-CAM** to study regions influencing predictions.
 
-**The main goal is to evaluate the explanations**, not simply maximize classification accuracy. We will investigate:
+Run 3 measured explanation quality per class:
 
 1. **Localization:** Do highlighted regions overlap the expert-annotated lesion?
 2. **Faithfulness:** Do the highlighted regions actually drive the model's output?
 
-Results will be analyzed **per class**, with particular attention to the less frequent melanoma and seborrheic keratosis cases.
+The local research dashboard presents the committed classification, localization, faithfulness
+and model randomization results. Image analysis with a reproduced checkpoint is planned
+application work and will require its own verification.
 
 ## Dataset
 
-We plan to use **ISIC 2017: Skin Lesion Analysis Towards Melanoma Detection**, with **2,750 dermoscopic images** across the official training (2,000), validation (150), and test (600) partitions. The dataset includes diagnostic labels and lesion boundary masks for quantitative localization assessment.
+Run 3 pooled the **2,750 dermoscopic images** from the official training (2,000), validation (150), and test (600) partitions of **ISIC 2017: Skin Lesion Analysis Towards Melanoma Detection**. The dataset includes diagnostic labels and lesion boundary masks.
 
 | Class | Total images |
 | --- | ---: |
@@ -25,24 +27,19 @@ We plan to use **ISIC 2017: Skin Lesion Analysis Towards Melanoma Detection**, w
 | **Total** | **2,750** |
 
 - [ISIC 2017 challenge dataset](https://isic-challenge-data.s3.amazonaws.com/2017/)
-- Images, labels, and masks will be checked and matched by image ID during the data-audit stage.
+- Run 3 matched images, labels and masks by image ID.
 
 **Dataset files will not be committed to this repository.**
 
-## Planned Approach
+## Historical Run 3 methods
 
-1. **Data audit and manifest:** Verify image/label/mask matching and document dataset characteristics.
-2. **Split design:** Detect near duplicates using perceptual (difference) hashing and create class-aware, cluster-level splits. Also retain a separate experiment using the official ISIC 2017 partitions for comparison.
-3. **Preprocessing and training:** Resize inputs to 224 × 224, normalize for ImageNet pretraining, apply careful training-only augmentation, and address class imbalance using weighted loss and balanced sampling.
-4. **Classification:** Fine-tune pretrained **ResNet-50** and **EfficientNet-B0** as three-class CNN classifiers.
-5. **Explanations:** Generate class-conditional **Grad-CAM** heatmaps and overlays. Acquisition artifacts will be left in place for analysis rather than automatically removed.
-6. **Evaluation:**
-   - **Classification:** Per-class recall and macro-averaged AUC.
-   - **Localization:** Thresholded heatmap intersection over union (IoU) and energy-based pointing-game scores compared with the expert lesion masks.
-   - **Faithfulness:** Progressively remove highly attributed image regions and measure the effect on model confidence.
-   - **Sanity checks:** Test sensitivity of attribution maps to model-weight randomization.
-
-These are planned methods, not completed experiments. Exact experimental settings and all results will be documented as implementation proceeds.
+Run 3 used cluster-aware five-fold splits to keep near duplicates together.
+It fine-tuned ImageNet-pretrained ResNet-50 with weighted cross-entropy,
+training-only augmentation and checkpoint selection by validation macro AUC.
+The explanation study measured thresholded IoU and energy within lesion masks,
+deletion and insertion against random ordering, and sensitivity to cumulative
+model randomization. The settings and results are recorded in
+[`results/run3/`](results/run3/) and [`results/gradcam_run3/`](results/gradcam_run3/).
 
 ## Proposed Technology Stack
 
@@ -79,7 +76,7 @@ the trusted reproduction record to verify any checkpoint received from the team.
 The five-fold reproduction, authorized gallery assets, measured upload policy
 and reference parity evidence are outstanding.
 
-#### Run the foundation shells
+#### Run the local dashboard
 
 With the installed project environments, run these commands from the repository
 root in separate PowerShell terminals. Set the same port in both terminals. This
@@ -97,9 +94,17 @@ $env:Path = "$($nodeDir.FullName);$env:Path"
 npm.cmd --prefix frontend run dev
 ```
 
-Visit `http://127.0.0.1:5173/` or `http://127.0.0.1:5173/research`.
-The shell pages link to each other and can check backend health through the
-development proxy. Flask reports an unavailable model and null upload limits.
+When Node 24 and npm are already on PATH, the frontend terminal can use:
+
+```powershell
+$env:LESIONCAM_PORT = '5001'
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run dev
+```
+
+Visit `http://127.0.0.1:5173/research` for the historical dashboard. It runs with
+the committed CSV and JSON files even when the model and upload policy are
+unavailable. The analysis link opens the foundation shell.
 The complete-application commands in the local guide apply after their
 implementation prerequisites are met.
 

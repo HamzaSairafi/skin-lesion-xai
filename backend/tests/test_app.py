@@ -21,7 +21,9 @@ def test_missing_optional_assets_leave_health_available(app):
     assert model.json["status"] == "unavailable"
     assert model.json["error"]["code"] == "model_missing"
     assert "MODEL_MANIFEST" not in model.get_data(as_text=True)
-    assert client.get("/api/research").status_code == 404
+    research = client.get("/api/research")
+    assert research.status_code == 200
+    assert research.json["classification"]["status"] == "ok"
 
 
 @pytest.mark.parametrize("path", ["/api/analyze", "/api/explain"])

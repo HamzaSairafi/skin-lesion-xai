@@ -1,8 +1,15 @@
 # Local setup and validation guide
 
-This is the intended runbook after implementation. The repository currently contains the
-research pipeline and planning artifacts. The proposed application entry points, locks,
-approved limits, reference fixtures and reproduced weights still have to be delivered.
+The historical research dashboard runs now through the local Flask and Vite
+development servers. The steps for setting up a checkpoint, uploads, gallery
+and the full demonstration apply as those features are delivered.
+
+For the dashboard, use the two-terminal startup in the [README](../../README.md).
+With Node 24 and npm on PATH, run `npm.cmd --prefix frontend ci` and
+`npm.cmd --prefix frontend run dev`. For the workspace-local Node install, add its
+directory to PATH first. Set `LESIONCAM_PORT=5001` in both terminals on the
+current Windows host and start Flask on that port. Open
+`http://127.0.0.1:5173/research` to read the committed Run 3 results.
 
 ## Prepare the machine
 
@@ -128,6 +135,4 @@ in `outputs/verification/demo.md`, with numerical evidence in the artifact test 
 | Replace, then restore | Set the manifest to the replacement pair and restart. Verify its own identity and fold metadata, exercise the same pages/API and reject an older analysis ID on target change. After the replacement and missing-model checks, restore the winner manifest, restart, verify its loaded identity against T015 and analyze an authorized image in the built UI. Leave the winner active. |
 | Record real measurements | Record revision, OS, dependency versions, artifact and fixture hashes, CPU/GPU identity, precision, parity residuals and cold/warm timings. Compare with approved limits/tolerances; identify the device and each check actually exercised. |
 
-The project workflow moves from approved specification through design and evidence review to
-task generation and implementation, with verification against the acceptance criteria before
-completion. This planning record ends before task generation.
+The [task list](tasks.md) tracks implementation and the evidence required for final acceptance.
