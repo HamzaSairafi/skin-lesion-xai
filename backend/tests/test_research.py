@@ -1,4 +1,5 @@
 import csv
+from collections import Counter
 import json
 from pathlib import Path
 import shutil
@@ -79,6 +80,10 @@ def test_committed_research_projects_recorded_results(contract, monkeypatch, tmp
     assert all(row["centre_iou"] > row["iou"] for row in data["localization"]["rows"])
     sk = data["faithfulness"]["rows"][1]
     assert sk["deletion_auc"] > sk["deletion_random_auc"]
+    with (RESULTS / "run3/splits.csv").open(newline="", encoding="utf-8") as stream:
+        population = Counter(CLASSES[int(row["label"])] for row in csv.DictReader(stream))
+    for section in ("localization", "faithfulness", "sanity"):
+        assert all(row["n"] == population[row["classId"]] for row in data[section]["rows"])
 
 
 @pytest.mark.parametrize("section", SOURCES)
@@ -155,3 +160,21 @@ def test_config_errors_only_affect_dependent_sections(isolated, contract, source
             assert data[section]["error"]["code"] == "result_malformed"
         else:
             assert data[section]["status"] == "ok"
+
+
+@pytest.mark.parametrize("section", ["localization", "faithfulness", "sanity"])
+def test_incorrect_historical_population_is_rejected(isolated, contract, section):
+    client, root = isolated
+    path = root / SOURCES[section]
+    with path.open(newline="", encoding="utf-8") as stream:
+        reader = csv.DictReader(stream)
+        rows = list(reader)
+        fields = reader.fieldnames
+    rows[-1]["n"] = "1842"
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    response = research(client, contract)
+    assert response[section]["error"]["code"] == "result_malformed"
+    assert all(response[key]["status"] == "ok" for key in SOURCES if key != section)

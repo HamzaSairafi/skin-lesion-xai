@@ -11,6 +11,8 @@ from flask import Blueprint, current_app, jsonify
 research = Blueprint("research", __name__)
 RESULTS_DIR = Path(__file__).resolve().parents[1] / "results"
 CLASSES = ("MEL", "SK", "NV")
+# Ground-truth label totals across all held-out images in results/run3/splits.csv.
+POPULATION = {"MEL": 521, "SK": 386, "NV": 1843}
 FOLDS = tuple(range(5))
 CLASS_ROWS = tuple(map(str, FOLDS)) + ("mean", "std")
 BLOCKS = ("fc", "layer4", "layer3", "layer2", "layer1", "conv1")
@@ -56,10 +58,10 @@ def number(raw, minimum=0):
     return value
 
 
-def count(raw):
-    value = int(raw)
-    if value < 1:
-        raise ValueError("Invalid sample count")
+def sample_count(row):
+    value = int(row["n"])
+    if value != POPULATION[row["class"]]:
+        raise ValueError("Sample count differs from the Run 3 population")
     return value
 
 
@@ -85,7 +87,7 @@ def classification(directory):
 def class_summary(directory, filename, columns, **method):
     read_config(directory, eval_limit=None, **method)
     rows = csv_rows(directory / filename, ("class", "n", *columns), lambda row: row["class"], CLASSES)
-    return [{"classId": row["class"], "n": count(row["n"]), **metrics(row, columns)} for row in rows]
+    return [{"classId": row["class"], "n": sample_count(row), **metrics(row, columns)} for row in rows]
 
 
 def curves(directory):
@@ -107,7 +109,7 @@ def sanity(directory):
         lambda row: (row["class"], row["block"]), tuple(product(CLASSES, BLOCKS)),
     )
     return [{
-        "classId": row["class"], "block": row["block"], "n": count(row["n"]),
+        "classId": row["class"], "block": row["block"], "n": sample_count(row),
         "spearman": number(row["spearman"], -1), "ssim": number(row["ssim"], -1),
         "empty": number(row["empty"]),
     } for row in rows]

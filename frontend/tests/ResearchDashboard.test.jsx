@@ -111,3 +111,45 @@ test('aborts the old request when leaving the dashboard', async () => {
   expect(screen.getByRole('heading', { name: 'Image analysis' })).toBeTruthy()
   expect(screen.queryByText(/historical run 3/i)).toBeNull()
 })
+
+test('identifies sources and distinguishes fold and image aggregations', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(payload)))
+  render(<Shell pathname="/research" />)
+  await screen.findByRole('table', { name: 'Classification performance by fold' })
+  fireEvent.click(screen.getByText('Sources and methodology'))
+  expect(screen.getByText('results/run3/summary.csv')).toBeTruthy()
+  expect(screen.getByText('results/gradcam_run3/curves_mean.csv')).toBeTruthy()
+  expect(screen.getByText(/across five test folds/i)).toBeTruthy()
+  expect(screen.getByText(/over held-out images grouped by ground-truth class/i)).toBeTruthy()
+})
+
+test('labels retained results when a refresh fails and clears the label on recovery', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(respond({ ...payload, curves: {
+      status: 'error', error: { code: 'result_missing', message: 'Curves unavailable.' },
+    } }))
+    .mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce(respond(payload))
+  vi.stubGlobal('fetch', fetch)
+  render(<Shell pathname="/research" />)
+  await screen.findByText('Curves unavailable.')
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText(/previously loaded results/i)).toBeTruthy()
+  expect(screen.getByRole('table', { name: 'Classification performance by fold' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(screen.queryByText(/previously loaded results/i)).toBeNull())
+})
+
+test.each([
+  { ...payload, experiment: 'different' },
+  { ...payload, classification: ok([]) },
+  { ...payload, localization: ok([{ classId: 'MEL', n: 100, energy: 'invalid' }]) },
+  { ...payload, sanity: { status: 'error' } },
+])('handles malformed responses and allows retry', async (malformed) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(respond(malformed))
+    .mockResolvedValueOnce(respond(payload)))
+  render(<Shell pathname="/research" />)
+  expect((await screen.findByRole('alert')).textContent).toMatch(/unexpected research response/i)
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByRole('table', { name: 'Classification performance by fold' })).toBeTruthy()
+})

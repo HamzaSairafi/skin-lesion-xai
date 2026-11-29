@@ -58,6 +58,46 @@ final acceptance open. Inspect the active interpreter before each verification r
 
 ## Obtain and configure a model
 
+### Prepare and audit the Run 3 inputs
+
+Run from the repository root with the verified CUDA interpreter. Use the
+[official ISIC 2017 challenge files](https://challenge.isic-archive.com/data/#2017)
+listed under CC0. Prefer a complete authorized copy with the official archive
+and extracted mask layout. Leave the files under ignored `data/isic2017/`.
+Allow room for about 13 GB of downloads, the extracted masks and the resized
+cache. The existing downloader verifies response lengths and extracts the
+Part 1 masks. For a fresh acquisition, use:
+
+```powershell
+& .\.venv-cuda\Scripts\python.exe -c "from pathlib import Path; from lesioncam import Config; from lesioncam.download import fetch; p=Path('data/isic2017').resolve(); fetch(Config(raw_dir=p, input_root=p))"
+```
+
+The downloader discovers a copy by its training label CSV. If a transfer was
+interrupted, use a separate empty `input_root` and the same `raw_dir` to let
+the downloader check and reuse complete files. Keep the dataset out of the
+application asset directories. Cite Codella et al. (2017), arXiv:1710.05006,
+when reporting the challenge data.
+
+Then record the local artifacts and run the audit:
+
+```powershell
+$env:TORCH_HOME = Join-Path $PWD 'outputs/setup/torch'
+& .\.venv-cuda\Scripts\python.exe -c "from torchvision.models import ResNet50_Weights; ResNet50_Weights.IMAGENET1K_V2.get_state_dict(check_hash=True)"
+& .\.venv-cuda\Scripts\python.exe -m tools.reproduce_run3 record-input --dataset data/isic2017 --work-dir outputs/reproductions/run3-repro
+& .\.venv-cuda\Scripts\python.exe -m tools.reproduce_run3 prepare --dataset data/isic2017 --work-dir outputs/reproductions/run3-repro --cache-dir cache/run3-repro
+```
+
+`prepare` runs offline using the cached initialization. It checks the pinned
+research source and training environment, then builds a fresh cache and
+reconstructs the assignments and fold roles. The work directory may contain
+only the input record, and the cache directory must be empty or absent. Use
+fresh paths for a retry and preserve any previous failure report.
+`split-audit.json` records completed, failed and outstanding checks. A passing
+audit also writes `folds/splits.csv` and `effective-config.json`. Preparation
+does not start training.
+
+### Activate a reproduced checkpoint
+
 For ordinary use, copy the validation-selected winner and its activation manifest to
 `outputs/models/run3-reproduced/`. For replacement verification, also copy a different
 reproduced fold's checkpoint with its own activation manifest to `outputs/models/replacement-check/`.

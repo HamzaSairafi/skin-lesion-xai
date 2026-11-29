@@ -16,6 +16,39 @@ const curveStyles = {
 
 const decimal = (value) => value.toFixed(4)
 const percent = (value) => `${(value * 100).toFixed(2)}%`
+const classIds = Object.keys(classes)
+const fields = (row, names) => row != null && names.every((name) => Number.isFinite(row[name]))
+const ordered = (rows, key, expected) => Array.isArray(rows) && rows.length === expected.length &&
+  rows.every((row, index) => row?.[key] === expected[index])
+
+function verifyResearch(data) {
+  // Check fields the renderers read. Completeness and metric ranges are validated by Flask.
+  const validators = {
+    classification: (rows) => ordered(rows, 'row', ['0', '1', '2', '3', '4', 'mean', 'std']) &&
+      rows.every((row) => fields(row, ['macro_auc', 'accuracy', 'balanced_accuracy']) &&
+        ordered(row.byClass, 'classId', classIds) &&
+        row.byClass.every((item) => fields(item, ['auc', 'recall']))),
+    localization: (rows) => ordered(rows, 'classId', classIds) &&
+      rows.every((row) => fields(row, ['n', 'energy', 'iou', 'centre_energy', 'centre_iou'])),
+    faithfulness: (rows) => ordered(rows, 'classId', classIds) &&
+      rows.every((row) => fields(row, ['n', 'deletion_auc', 'deletion_random_auc', 'insertion_auc', 'insertion_random_auc'])),
+    curves: (rows) => rows.length > 0 && rows.every((row) => fields(row, ['fraction', 'p']) &&
+      classIds.includes(row.classId) && Object.hasOwn(curveStyles, row.curve)),
+    sanity: (rows) => rows.length > 0 && rows.every((row) => fields(row, ['n', 'spearman', 'ssim', 'empty']) &&
+      classIds.includes(row.classId) && ['fc', 'layer4', 'layer3', 'layer2', 'layer1', 'conv1'].includes(row.block)),
+  }
+  const valid = data?.experiment === 'run3' && data.foldCount === 5 &&
+    Object.entries(validators).every(([key, validate]) => {
+      const section = data[key]
+      if (section?.status === 'error') {
+        return ['result_missing', 'result_malformed'].includes(section.error?.code) &&
+          typeof section.error.message === 'string' && section.error.message.trim() !== ''
+      }
+      return section?.status === 'ok' && Array.isArray(section.rows) && validate(section.rows)
+    })
+  if (!valid) throw new Error('Unexpected research response. Retry to reload the historical results.')
+  return data
+}
 
 function ResultsTable({ title, columns, rows }) {
   return (
@@ -176,7 +209,7 @@ export function ResearchDashboard() {
     const controller = new AbortController()
     async function load() {
       try {
-        const result = await apiJson('/api/research', { signal: controller.signal })
+        const result = verifyResearch(await apiJson('/api/research', { signal: controller.signal }))
         if (!controller.signal.aborted) setData(result)
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message)
@@ -205,8 +238,23 @@ export function ResearchDashboard() {
       <p>These historical results describe the original Run 3 experiment. A future reproduced
         checkpoint requires its own evaluation. For academic use, these measurements characterize
         model behavior and do not establish clinical validity.</p>
+      <details>
+        <summary>Sources and methodology</summary>
+        <p>Classification means and standard deviations summarize scores across five test folds.
+          Explanation metrics summarize results over held-out images grouped by ground-truth class.
+          The labels in <code>results/run3/splits.csv</code> establish the expected image counts
+          for each explanation summary (521 MEL, 386 SK and 1,843 NV).</p>
+        <ul>
+          <li>Classification <code>results/run3/summary.csv</code> and <code>results/run3/config.json</code></li>
+          <li>Localization <code>results/gradcam_run3/summary_localisation.csv</code></li>
+          <li>Faithfulness <code>results/gradcam_run3/summary_faithfulness.csv</code> and <code>results/gradcam_run3/curves_mean.csv</code></li>
+          <li>Randomization <code>results/gradcam_run3/summary_sanity.csv</code></li>
+          <li>Explanation settings <code>results/gradcam_run3/config.json</code></li>
+        </ul>
+      </details>
       {loading && <p role="status">Loading research results…</p>}
       {error && <p role="alert">{error}</p>}
+      {error && data && <p>Showing previously loaded results. The latest request failed.</p>}
       {(error || partial) && <button onClick={retry} disabled={loading}>Retry</button>}
       {data && <>
         <section aria-labelledby="research-classification">
