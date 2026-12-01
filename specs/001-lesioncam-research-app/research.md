@@ -51,7 +51,78 @@ One lock per loaded model covers **every** forward, including classification, fr
 
 Current evidence covers recorded dimensions, not compressed byte sizes. Maximum dimensions and area in splits.csv are 6,748 × 4,499 and 30,359,252 pixels (ISIC_0014923). Packed 3-channel RGB alone at that size is 91,077,756 bytes. Actual peak includes codec buffers, converted raster, CAM resize, coloring, PNG encoding/base64, browser and model. The repository has report figures but no source-image corpus or trained checkpoint. These figures are **not upload limits**.
 
-**Gate U — open before implementing upload acceptance or preview limits.** On the intended demo machine identify authorized supported JPEGs and PNGs, including representative lossless conversions and largest expected cases. Record encoded bytes, widths, heights, area, modes and measured process/browser peak with a resident model or a documented conservative measured reserve, successful and rejected cases, hardware, free RAM and device memory. Use a standalone loopback probe and browser page, independent of the application. Exercise actual multipart receipt, decode and preprocessing, native-resolution CAM upsampling and colorization, lossless PNG encoding, Base64 JSON serialization and response transfer, browser JSON/Base64 and PNG decoding, native bitmap, overlay rendering and release at candidate boundaries. Measure peaks across overlapping allocations. A representative attribution grid and measured model reserve can be used before a winner exists. Record this distinction. Choose inclusive per-file bytes, width, height, area and total multipart envelope with justified overhead for the agreed fields. Demonstrate remaining headroom under single-request operation. Store the evidence, values and project-leader decision under existing authorization in this design before implementing those limits. If supported files cannot fit, seek a scope decision. Keep the dashboard usable when upload configuration is unavailable.
+### Gate U — measured upload policy
+
+**Gate U passed on 2026-12-01** for sequential requests on the Windows 11 demonstration
+machine with Edge 158.0.4370.45, an Intel Core 7 240H, 31.61 GiB physical RAM and a
+43.11 GiB Windows commit limit. CUDA measurements used the RTX 5050 Laptop GPU with
+8,151 MiB VRAM and driver 617.14. Both Python 3.12.16 environments used Flask 3.1.3,
+Werkzeug 3.1.9, Pillow 12.3.0 and PyTorch 2.9.1 with device-matched builds.
+
+All three ISIC 2017 image archives matched their full acquisition digests. The probe
+inspected 2,750 JPEG headers and selected seven sources across size and aspect ratios,
+including independently located maximum width, height, area and JPEG byte counts.
+Seven unchanged JPEGs and their seven lossless RGB PNG conversions cover the authorized
+samples. The largest original was 22,760,378 bytes and the largest registered conversion
+was 46,746,581 bytes. All recorded originals were RGB with no EXIF orientation tag.
+Controlled RGBA, grayscale and palette PNGs and one orientation-6 JPEG supplement them.
+Edge applies the JPEG tag on decode. The harness omitted the EXIF segment from its
+preview Blob while submitting the unchanged JPEG. It verified the raw-raster landmark
+and full-resolution overlay dimensions in the browser.
+
+The loopback probe ran the verified Fold 3 model in FP32 on each device. It used real
+classification and Grad-CAM, then upsampled, colorized, encoded and transferred the
+native map while Edge held the original preview. A controlled zero map followed a
+real CAM call and rendered transparent. Each device ran 26 browser requests, with 21
+accepted, including repeated maximum-size requests, and five rejected size boundaries.
+Win32 memory samples use a 25 ms polling delay plus explicit phase checkpoints.
+Edge totals sum private process memory across the measured instance and descendants.
+NVIDIA system memory was sampled every 200 ms. Torch allocator peaks and backend
+lifetime working-set peaks supplement the polling, which can miss transient allocations.
+
+| Resource | CPU run | CUDA run |
+| --- | ---: | ---: |
+| Backend lifetime peak working set | 1.72 GiB | 2.09 GiB |
+| Backend sampled peak private commit | 2.30 GiB | 3.94 GiB |
+| Edge tree peak private working set | 1.30 GiB | 1.25 GiB |
+| Edge tree peak private commit | 2.08 GiB | 2.04 GiB |
+| Minimum available physical RAM | 8.05 GiB | 7.95 GiB |
+| Peak system commit | 33.87 GiB | 35.58 GiB |
+| Minimum remaining system commit | 9.23 GiB | 7.52 GiB |
+| Peak overall GPU memory used | 2,837 MiB | 3,816 MiB |
+| Minimum overall GPU memory free | 5,074 MiB | 4,095 MiB |
+
+CUDA resident allocated and reserved memory were approximately 90 and 118 MiB.
+Peak allocated memory by completion of the real CAM was approximately 236 MiB.
+The complete path peaked at 688 MiB allocated and 858 MiB reserved. The decision
+retains one additional observed whole-workload increase in physical availability
+and commit, and another 858 MiB of CUDA reserve. Under that calculation the CUDA
+run retained approximately 2.71 GiB of commit and 3,237 MiB of free VRAM beyond
+the reserve. The evidence includes post-cleanup samples. The model and allocator
+caches remained resident at that checkpoint.
+
+| Inclusive limit | Chosen value | Evidence |
+| --- | ---: | --- |
+| `maxBytes` | 128,113,544 bytes | Actual encoded size of the seeded high-entropy RGBA PNG at the largest recorded raster. Both request shapes processed it fully and the file plus one byte was rejected. |
+| `maxWidth` | 6,748 px | Maximum recorded native width, measured on the landscape stress fixture. A width of 6,749 px was rejected. |
+| `maxHeight` | 6,748 px | Measured transposed raster with the same maximum area. A height of 6,749 px was rejected. |
+| `maxPixels` | 30,359,252 pixels | Maximum recorded area, rendered at both 6,748 × 4,499 and 4,499 × 6,748. A 6,748 × 4,500 image fit both axes and was rejected before full decode. |
+| `maxBodyBytes` | 128,114,887 bytes | Edge generated 931 bytes of Analyze overhead and 1,343 bytes of Explain overhead with the tested 255-character multibyte filename. The exact Explain envelope passed and one additional byte was rejected before parsing. |
+
+The receiver counted actual part bytes and closed its in-memory streams on both outcomes.
+Controlled parser tests covered absent and inaccurate part lengths and duplicate and
+unexpected fields. Edge released its object URLs, bitmaps, file input and canvas after
+each request. Results apply to the measured machine, Edge multipart encoding and the
+single-request workflow. A larger transport envelope can be rejected even when its
+image bytes meet the file limit. Dataset-wide geometry is covered by the scanned bounds.
+PNG byte coverage was measured for registered conversions and the controlled stress
+fixture. The probe does not establish bounds for every possible external image encoding.
+
+The ignored policy is `outputs/config/upload-policy.json`. Raw samples, browser and
+request records, and their digests are linked from `outputs/evidence/upload/report.json`.
+The [reproduction procedure](../../tools/probes/README.md#reproduce-gate-u-evidence)
+documents the exact commands. Application upload validation and preview enforcement
+remain dependent implementation work.
 
 Set Flask's request-wide MAX_CONTENT_LENGTH before reading input. Bound text fields and parts (analyze one file, explain a file plus the named fields in the contract). MAX_FORM_MEMORY_SIZE alone cannot cap file bytes. Override the Flask request's Werkzeug file-stream factory with a seekable bounded BytesIO whose writes check actual byte count before allocation. Respect the total-body limit for missing or inaccurate part lengths. Keep a request-owned list of allocated streams for cleanup even when multipart parsing raises before files become available. Reject duplicate/unknown fields, wrong media type and absent content. No default spool, raw request logging, saving files, debug dumps or file-backed proxy buffering. Use the local backend directly or Vite's streaming proxy and verify the entire path. [Werkzeug request streams](https://werkzeug.palletsprojects.com/en/stable/wrappers/#werkzeug.wrappers.Request._get_file_stream) · [Flask resource limits](https://flask.palletsprojects.com/en/stable/web-security/)
 
