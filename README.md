@@ -74,8 +74,9 @@ The [local guide](specs/001-lesioncam-research-app/quickstart.md) describes setu
 checkpoint acquisition and the checks planned for the full demonstration. Use
 the trusted reproduction record to verify checkpoints received from the team.
 The five-fold reproduction, reference parity and upload resource measurements are
-complete. Model loading and the historical dashboard are operational. Image
-analysis, explanation generation, upload enforcement and the gallery are future work.
+complete. Model loading, the historical dashboard and bounded image preview are
+operational. The classification function passes CPU and CUDA reference checks.
+Analysis submission becomes available when the real explanation dependency is connected.
 
 #### Run the local dashboard
 
@@ -85,6 +86,7 @@ Windows host reserves port 5000, so the live check used 5001.
 
 ```powershell
 $env:LESIONCAM_PORT = '5001'
+$env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
 & .\.venv-cpu\Scripts\python.exe -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
 ```
 
@@ -105,9 +107,12 @@ npm.cmd --prefix frontend run dev
 
 Visit `http://127.0.0.1:5173/research` for the historical dashboard. It runs with
 the committed CSV and JSON files even when the model and upload policy are
-unavailable. The analysis link opens the foundation shell.
-The complete-application commands in the local guide apply after their
-implementation prerequisites are met.
+unavailable. Open `http://127.0.0.1:5173/` to preview a JPEG or PNG within the
+limits published by `/api/health`. Missing or invalid policy configuration
+disables selection. The preview preserves the raw raster for future overlay
+alignment. Set the model manifest as described below to see the active model.
+The Analyze button remains disabled in the ordinary build until the real
+analysis route is registered.
 
 #### Activate and replace a local model
 

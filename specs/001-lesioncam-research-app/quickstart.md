@@ -1,9 +1,9 @@
 # Local setup and validation guide
 
-The historical dashboard and model availability API run through the local
-development servers. The measured Gate U policy and frozen Gate P reference
-are available for the dependent work. Image analysis, explanations, gallery
-access and enforcement of the measured upload policy are future application work.
+The historical dashboard, model availability API and bounded preview run through
+the local development servers. The upload decoder and classification function
+have been verified separately. Analysis submission and the gallery become
+available when their real route dependencies are connected.
 
 For the dashboard, use the two-terminal startup in the [README](../../README.md).
 With Node 24 and npm on PATH, run `npm.cmd --prefix frontend ci` and
@@ -179,6 +179,7 @@ CPU interpreter or substitute `.\.venv-cuda\Scripts\python.exe`.
 $lesionPython = '.\.venv-cpu\Scripts\python.exe'
 $env:LESIONCAM_PORT = '5001'
 $env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
+$env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
 & $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
 ```
 
@@ -202,22 +203,30 @@ Stop Flask, set `LESIONCAM_MODEL_MANIFEST` to
 command. Confirm Fold 0, epoch 13 and its distinct model ID. Restore the primary
 path, restart and verify Fold 3, epoch 23 and the winner's model ID. A process
 loads its configured model at startup. These checks verify artifact restoration
-and public metadata. Application classification and Grad-CAM parity are future
-verification steps.
+and public metadata. Classification has separate device-specific parity tests.
+End-to-end analysis and Grad-CAM parity are future verification steps.
 
-The configuration below applies after upload and gallery implementation.
-The measured limits file holds the approved positive
-integers maxBytes, maxWidth, maxHeight, maxPixels and maxBodyBytes. The gallery manifest maps
-authorized asset IDs to team-local image files. The repository's results/ paths are the default
-historical sources.
+### Upload policy and preview
+
+`LESIONCAM_UPLOAD_POLICY` points to the measured JSON. The backend verifies the
+five positive integers and the file digest against the trusted Gate U report
+at `outputs/evidence/upload/report.json`. `GET /api/health` publishes the four
+preview limits and returns `uploadLimits: null` when the policy is unavailable.
+The multipart body limit remains server-side. Changing the configured policy
+requires a backend restart.
 
 ```powershell
-$env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
 $env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
-$env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
-Get-FileHash -Algorithm SHA256 $env:LESIONCAM_UPLOAD_POLICY
-& $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
+certutil.exe -hashfile $env:LESIONCAM_UPLOAD_POLICY SHA256
+Invoke-RestMethod http://127.0.0.1:5001/api/health
 ```
+
+On the analysis page, choose a JPEG or PNG to see a bounded preview and the
+current model. The page rejects oversized files before creating a preview
+and reports unsupported or unreadable headers. For tagged JPEGs and PNGs it
+preserves the original raster by omitting orientation metadata from the
+preview Blob. The selected file's original bytes stay in browser memory.
+The page reports submission unavailable while `/api/analyze` is unregistered.
 
 Use the configured Flask port for API calls. During frontend development, set
 `LESIONCAM_PORT` to the same value in the second terminal and start
@@ -256,6 +265,24 @@ foreach ($device in @('cpu', 'cuda')) {
 }
 Remove-Item Env:LESIONCAM_EXPECT_DEVICE
 ```
+
+For real classification parity, keep the trusted primary checkpoint, Gate U
+report and policy, and the Gate P fixture registry and capture files in their
+recorded locations. Run both devices from the repository root.
+
+```powershell
+foreach ($device in @('cpu', 'cuda')) {
+    $env:LESIONCAM_EXPECT_DEVICE = $device
+    & ".\.venv-$device\Scripts\python.exe" -m pytest -q -s -m artifact backend/tests/test_classification_artifact.py
+    if ($LASTEXITCODE -ne 0) { throw "Classification parity failed on $device" }
+}
+Remove-Item Env:LESIONCAM_EXPECT_DEVICE
+```
+
+These tests exercise the application decoder and classifier with real
+multipart bytes and frozen tolerances. The ordinary browser can exercise
+preview and availability. Submission and explanation outcomes are exercised
+through controlled tests until T037 connects the real explanation dependency.
 
 Run final browser checks against the **built React application served by Flask** on loopback.
 Record the build revision, browser and version, machine, actual inference device, loaded

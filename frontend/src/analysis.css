@@ -1,0 +1,22 @@
+.analysis-page {
+  margin: 0 auto;
+  max-width: 68rem;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.analysis-page > header { max-width: 52rem; }
+.analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.analysis-panel { border: 1px solid #b8c8c2; border-radius: 0.5rem; padding: 1rem; }
+.analysis-panel h2 { margin-top: 0; }
+.analysis-panel label, .analysis-panel input { display: block; margin-bottom: 0.5rem; }
+.analysis-panel input { max-width: 100%; }
+.analysis-panel dd { margin: 0 0 0.65rem; overflow-wrap: anywhere; }
+.analysis-panel dt, .analysis-panel caption { font-weight: 600; }
+.analysis-panel td, .analysis-panel th { padding: 0.4rem 0.55rem; text-align: left; }
+.analysis-panel button { padding: 0.45rem 0.75rem; }
+.analysis-preview { display: block; max-width: 100%; max-height: 28rem; margin: 0.75rem 0; object-fit: contain; }
+.analysis-panel > section { margin-top: 1rem; }
+
+@media (max-width: 44rem) {
+  .analysis-grid { grid-template-columns: 1fr; }
+}

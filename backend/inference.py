@@ -12,10 +12,13 @@ import pickle
 import re
 from threading import Lock
 
+import numpy as np
+from PIL import Image
 import torch
 from torch import nn
 
-from lesioncam.config import Config
+from lesioncam import data
+from lesioncam.config import CLASSES, Config
 from lesioncam.gradcam import target_layer
 from lesioncam.model import build_model
 from tools.model_identity import artifact_manifest, canonical_digest
@@ -23,6 +26,7 @@ from tools.model_identity import artifact_manifest, canonical_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 TRUSTED_REPRODUCTION = ROOT / "outputs/reproductions/run3-repro/manifest.json"
+GATE_P = ROOT / "outputs/evidence/parity"
 LOGGER = logging.getLogger(__name__)
 SHA256 = re.compile(r"[a-f0-9]{64}")
 LOAD_ERRORS = (OSError, ValueError, LookupError, TypeError, RuntimeError, AttributeError, AssertionError,
@@ -155,6 +159,8 @@ class ModelRuntime:
     model: nn.Module
     device: torch.device
     metadata: dict
+    cache_size: int
+    evaluation_transform: object
     lock: LockType = field(default_factory=Lock, init=False, repr=False)
 
     @contextmanager
@@ -162,6 +168,62 @@ class ModelRuntime:
         """Hold the model lock and reference precision for a future inference operation."""
         with self.lock, torch.autocast(self.device.type, enabled=False):
             yield self.model
+
+
+def load_score_tolerance():
+    try:
+        report = json.loads((GATE_P / "report.json").read_bytes())
+        raw = (GATE_P / "tolerances.json").read_bytes()
+        tolerance = json.loads(raw)["limits"]["unitSum"]
+        if (report["status"] == "passed" and report["gate"] == "P"
+                and hashlib.sha256(raw).hexdigest() == report["tolerancesSha256"]
+                and type(tolerance) in (float, int) and 0 <= tolerance <= 1):
+            return tolerance
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+@dataclass(frozen=True)
+class ClassificationResult:
+    model_id: str
+    image_id: str
+    scores: tuple
+    index: int
+
+    def public(self):
+        return {"predictedClass": CLASSES[self.index],
+                "scores": [{"classId": key, "score": score} for key, score in zip(CLASSES, self.scores)]}
+
+
+def validate_scores(scores, index, tolerance):
+    if (len(scores) != len(CLASSES) or any(not math.isfinite(value) or not 0 <= value <= 1 for value in scores)
+            or abs(math.fsum(scores) - 1) > tolerance
+            or type(index) is not int or index != max(range(len(CLASSES)), key=scores.__getitem__)):
+        raise ValueError("Invalid classification scores")
+
+
+def preprocess_rgb(runtime, rgb):
+    # Match the research cache raster, then reuse its evaluation transform.
+    with rgb.resize((runtime.cache_size, runtime.cache_size), Image.BILINEAR, reducing_gap=3.0) as resized:
+        pixels = np.asarray(resized, dtype=np.uint8)
+    dataset = data.CachedImages(pixels[None], [0], [0], runtime.evaluation_transform)
+    tensor, _ = dataset[0]
+    return tensor.unsqueeze(0)
+
+
+def classify_image(runtime, upload, tolerance):
+    if tuple(runtime.metadata["classes"]) != CLASSES:
+        raise ValueError("Invalid model class order")
+    tensor = preprocess_rgb(runtime, upload.rgb)
+    with runtime.operation() as model, torch.no_grad():
+        logits = model(tensor.to(runtime.device))
+        if logits.shape != (1, len(CLASSES)) or logits.dtype != torch.float32 or not torch.isfinite(logits).all():
+            raise ValueError("Invalid FP32 classification logits")
+        scores = tuple(torch.softmax(logits, dim=1)[0].cpu().tolist())
+    index = max(range(len(CLASSES)), key=scores.__getitem__)
+    validate_scores(scores, index, tolerance)
+    return ClassificationResult(runtime.metadata["modelId"], upload.image_id, scores, index)
 
 
 @dataclass
@@ -205,4 +267,5 @@ def load_service(manifest):
         return unavailable("model_incompatible", message)
     metadata = {key: activation[key] for key in PUBLIC_FIELDS}
     metadata.update(architecture=cfg.arch, classes=list(cfg.classes), device=device.type)
-    return ModelService(runtime=ModelRuntime(model, device, metadata))
+    _, evaluation = data.make_transforms(cfg)
+    return ModelService(runtime=ModelRuntime(model, device, metadata, cfg.cache_size, evaluation))

@@ -19,3 +19,13 @@ export async function apiJson(path, { form, signal } = {}) {
   if (data === null) throw new Error('The backend returned an invalid JSON response.')
   return data
 }
+
+export async function canAnalyze(signal) {
+  try {
+    const response = await fetch('/api/analyze', { method: 'OPTIONS', signal })
+    return response.ok && response.headers.get('Allow')?.split(',').some(method => method.trim() === 'POST')
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error('Cannot reach the LesionCAM backend.', { cause: error })
+  }
+}

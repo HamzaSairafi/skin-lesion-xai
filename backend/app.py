@@ -1,9 +1,11 @@
 import os
+from threading import Lock
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from .inference import load_service
+from .images import PUBLIC_LIMITS, UploadRequest, load_upload_policy
+from .inference import load_score_tolerance, load_service
 from .research import research
 
 
@@ -12,6 +14,7 @@ INFERENCE_PATHS = {"/api/analyze", "/api/explain"}
 
 def create_app():
     app = Flask(__name__, static_folder=None)
+    app.request_class = UploadRequest
     port = int(os.getenv("LESIONCAM_PORT", "5000"))
     local_host = f"127.0.0.1:{port}"
     local_origins = {f"http://{local_host}", "http://127.0.0.1:5173"}
@@ -19,6 +22,9 @@ def create_app():
         app.config[name] = os.getenv(f"LESIONCAM_{name}")
     model_service = load_service(app.config["MODEL_MANIFEST"])
     app.extensions["model_service"] = model_service
+    app.extensions["upload_policy"] = load_upload_policy(app.config["UPLOAD_POLICY"])
+    app.extensions["score_tolerance"] = load_score_tolerance()
+    app.extensions["upload_lock"] = Lock()
 
     @app.before_request
     def guard_inference():
@@ -51,7 +57,8 @@ def create_app():
 
     @app.get("/api/health")
     def health():
-        return jsonify(status="ok", uploadLimits=None)
+        policy = app.extensions["upload_policy"]
+        return jsonify(status="ok", uploadLimits={key: policy[key] for key in PUBLIC_LIMITS} if policy else None)
 
     @app.get("/api/model")
     def model_status():
