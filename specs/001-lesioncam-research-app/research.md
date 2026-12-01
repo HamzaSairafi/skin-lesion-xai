@@ -14,8 +14,9 @@ Use the working research package at baseline `77ef5b3`. The repository README de
 The planning check reran the split functions on committed dHashes and labels. Cluster IDs,
 cluster sizes and outer fold assignments matched all 2,750 rows. Each inner split produced
 1,925 training, 275 validation and 550 test images. The two held-out ID sets matched the
-corresponding prediction-file roles in all five folds. Fresh decoding/dHash generation and
-artifact reproduction remain outstanding. The Git blob SHA-256 for the historical splits
+corresponding prediction-file roles in all five folds. The subsequent reproduction audited
+fresh decoding and dHashes, trained all five folds and recorded the chosen checkpoint.
+The Git blob SHA-256 for the historical splits
 is `fc43fd5a6f1bf56a9be794c612f10fed380f8eab84ad681d7e772dc3a9f09e75`; compare
 logical fields or canonical LF bytes because a Windows checkout can translate newlines.
 

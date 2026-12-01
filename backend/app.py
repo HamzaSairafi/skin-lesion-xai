@@ -1,9 +1,9 @@
 import os
-from pathlib import Path
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from .inference import load_service
 from .research import research
 
 
@@ -17,6 +17,8 @@ def create_app():
     local_origins = {f"http://{local_host}", "http://127.0.0.1:5173"}
     for name in ("MODEL_MANIFEST", "GALLERY_MANIFEST", "UPLOAD_POLICY"):
         app.config[name] = os.getenv(f"LESIONCAM_{name}")
+    model_service = load_service(app.config["MODEL_MANIFEST"])
+    app.extensions["model_service"] = model_service
 
     @app.before_request
     def guard_inference():
@@ -53,12 +55,7 @@ def create_app():
 
     @app.get("/api/model")
     def model_status():
-        manifest = app.config["MODEL_MANIFEST"]
-        configured = bool(manifest and Path(manifest).is_file())
-        return jsonify(status="unavailable", error={
-            "code": "model_incompatible" if configured else "model_missing",
-            "message": "No trained model is available in this application build.",
-        })
+        return jsonify(model_service.status())
 
     app.register_blueprint(research)
     return app

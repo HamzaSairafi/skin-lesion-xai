@@ -1,8 +1,9 @@
 # Local setup and validation guide
 
-The historical research dashboard runs now through the local Flask and Vite
-development servers. The steps for setting up a checkpoint, uploads, gallery
-and the full demonstration apply as those features are delivered.
+The historical dashboard and model availability API run through the local
+development servers. The measured Gate U policy and frozen Gate P reference
+are available for the dependent work. Image analysis, explanations, gallery
+access and enforcement of the measured upload policy are future application work.
 
 For the dashboard, use the two-terminal startup in the [README](../../README.md).
 With Node 24 and npm on PATH, run `npm.cmd --prefix frontend ci` and
@@ -165,14 +166,47 @@ The profile includes the ordered classes, dropout, linear weight shape in output
 RGB conversion, both whole-image resize sizes and settings, tensor conversion, ImageNet
 normalization and the Grad-CAM target. The identity stays stable when a pair is moved.
 
-Set `LESIONCAM_MODEL_MANIFEST` to the primary manifest for ordinary demonstrations.
-When real model loading is available, follow T021 to test the replacement. Set the variable
-to `outputs/models/replacement-check/manifest.json`, restart, and confirm its fold, epoch, score,
-profile and modelId. Then set it back to the primary path, restart and verify the winner’s
-identity through `/api/model`. This batch verifies only the local artifacts.
+The runtime reads the independently trusted record at
+`outputs/reproductions/run3-repro/manifest.json`. Keep that path and the relative
+link in each activation manifest intact. An activation path from
+`LESIONCAM_MODEL_MANIFEST` is resolved relative to the repository root unless
+it is absolute. Use a trusted local pair readable by the account running Flask.
 
-Use the remaining configuration below when the corresponding functionality is available.
-The limits file holds only the reviewer-approved positive
+Set the primary path and start Flask from the repository root. Use the verified
+CPU interpreter or substitute `.\.venv-cuda\Scripts\python.exe`.
+
+```powershell
+$lesionPython = '.\.venv-cpu\Scripts\python.exe'
+$env:LESIONCAM_PORT = '5001'
+$env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
+& $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
+```
+
+Check `Invoke-RestMethod http://127.0.0.1:5001/api/model` in a second terminal.
+HTTP 200 with `status: ready` includes the model ID, run ID, architecture,
+role-specific label, ordered classes, fold, epoch, validation macro AUC and
+actual device. HTTP 200 with `status: unavailable` includes a sanitized
+`model_missing` or `model_incompatible` error. Both `/api/health` and
+`/api/research` remain independently available.
+
+The loader uses CUDA when PyTorch reports availability and CPU otherwise.
+If CUDA reports availability and initialization fails, the response remains
+`unavailable` and identifies the CUDA initialization failure. The model starts
+in eval mode with FP32 parameters and no warm-up forward. Future model operations
+use the model lock and run with autocast disabled. TF32 is disabled, float32
+matmul precision is highest, and intra-op and inter-op thread counts are four
+and one as in Gate P.
+
+Stop Flask, set `LESIONCAM_MODEL_MANIFEST` to
+`outputs/models/replacement-check/manifest.json`, and restart with the same
+command. Confirm Fold 0, epoch 13 and its distinct model ID. Restore the primary
+path, restart and verify Fold 3, epoch 23 and the winner's model ID. A process
+loads its configured model at startup. These checks verify artifact restoration
+and public metadata. Application classification and Grad-CAM parity are future
+verification steps.
+
+The configuration below applies after upload and gallery implementation.
+The measured limits file holds the approved positive
 integers maxBytes, maxWidth, maxHeight, maxPixels and maxBodyBytes. The gallery manifest maps
 authorized asset IDs to team-local image files. The repository's results/ paths are the default
 historical sources.
@@ -182,12 +216,13 @@ $env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
 $env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
 $env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
 Get-FileHash -Algorithm SHA256 $env:LESIONCAM_UPLOAD_POLICY
-& $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port 5000 --no-reload --without-threads
+& $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
 ```
 
-Open `http://127.0.0.1:5000/` for analysis and `http://127.0.0.1:5000/research` for the
-dashboard. During frontend development, start `npm.cmd --prefix frontend run dev -- --host 127.0.0.1`
-in a second terminal and use the printed local address. Vite forwards /api to port 5000.
+Use the configured Flask port for API calls. During frontend development, set
+`LESIONCAM_PORT` to the same value in the second terminal and start
+`npm.cmd --prefix frontend run dev -- --host 127.0.0.1`. Open the address Vite
+prints, with `/research` for the historical dashboard.
 The normal demonstration serves the built assets through Flask.
 If the host reserves port 5000, set `LESIONCAM_PORT` in both terminals and pass
 that same port to Flask with `--port`. Use the chosen port in the Flask URLs.
@@ -209,6 +244,18 @@ reference outputs and the approved tolerance record using the test fixture direc
 with the reproduction. Run on CPU and available CUDA, using the matching approved environment.
 A missing artifact or an unevaluated device path must be reported in the verification record.
 Fixture-only tests cannot establish real-model parity.
+
+For model activation and replacement alone, stage both checkpoints and run the
+following from the repository root. The selected device is asserted explicitly.
+
+```powershell
+foreach ($device in @('cpu', 'cuda')) {
+    $env:LESIONCAM_EXPECT_DEVICE = $device
+    & ".\.venv-$device\Scripts\python.exe" -m pytest -q -s -m artifact backend/tests/test_model_artifact.py
+    if ($LASTEXITCODE -ne 0) { throw "Model activation failed on $device" }
+}
+Remove-Item Env:LESIONCAM_EXPECT_DEVICE
+```
 
 Run final browser checks against the **built React application served by Flask** on loopback.
 Record the build revision, browser and version, machine, actual inference device, loaded

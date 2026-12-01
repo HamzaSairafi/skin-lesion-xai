@@ -65,16 +65,17 @@ The application and offline research have separate entry points.
 | --- | --- |
 | `lesioncam/`, `notebooks/`, `kaggle/` | Existing research pipeline and reproducibility settings |
 | `results/` | Historical Run 3 training and explanation results |
-| `backend/`, `frontend/` | Local Flask and React application foundation and tests |
-| `tools/probes/` | Conventions for collecting upload and inference evidence |
+| `backend/`, `frontend/` | Local Flask model status and research APIs, React dashboard and tests |
+| `tools/probes/` | Standalone upload and reference inference evidence tools |
 | `specs/001-lesioncam-research-app/` | Approved specification, design, contract and task status |
 
 Use Python 3.12 with separate CPU and CUDA environments and Node 24 with npm.
 The [local guide](specs/001-lesioncam-research-app/quickstart.md) describes setup,
 checkpoint acquisition and the checks planned for the full demonstration. Use
-the trusted reproduction record to verify any checkpoint received from the team.
-The five-fold reproduction, authorized gallery assets, measured upload policy
-and reference parity evidence are outstanding.
+the trusted reproduction record to verify checkpoints received from the team.
+The five-fold reproduction, reference parity and upload resource measurements are
+complete. Model loading and the historical dashboard are operational. Image
+analysis, explanation generation, upload enforcement and the gallery are future work.
 
 #### Run the local dashboard
 
@@ -107,6 +108,25 @@ the committed CSV and JSON files even when the model and upload policy are
 unavailable. The analysis link opens the foundation shell.
 The complete-application commands in the local guide apply after their
 implementation prerequisites are met.
+
+#### Activate and replace a local model
+
+Set the manifest before starting Flask, using the same backend command above.
+
+```powershell
+$env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
+```
+
+Open `http://127.0.0.1:5001/api/model` to verify a `ready` result with Fold 3,
+epoch 23 and the active device. The model uses CUDA when available and CPU
+otherwise. An absent or incompatible artifact produces `unavailable` with a
+sanitized error. A CUDA startup failure also appears as `unavailable`.
+
+For replacement verification, set the variable to
+`outputs/models/replacement-check/manifest.json` and restart Flask. Check for
+Fold 0, epoch 13 and its distinct model ID. Restore the primary path and restart
+Flask again before the ordinary demonstration. Stage both artifacts and the
+independent trusted reproduction record as described in the [local guide](specs/001-lesioncam-research-app/quickstart.md#activate-a-reproduced-checkpoint).
 
 Foundation checks use `python -m pytest -q` from the isolated Python environment,
 `npm.cmd --prefix frontend test -- --run`, and
