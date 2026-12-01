@@ -1,15 +1,9 @@
 # Local setup and validation guide
 
-The historical dashboard, image classification and interactive Grad-CAM run through
-the local development servers. Gallery integration and final Flask-hosted React
-acceptance are subsequent work.
-
-For the dashboard, use the two-terminal startup in the [README](../../README.md).
-With Node 24 and npm on PATH, run `npm.cmd --prefix frontend ci` and
-`npm.cmd --prefix frontend run dev`. For the workspace-local Node install, add its
-directory to PATH first. Set `LESIONCAM_PORT=5001` in both terminals on the
-current Windows host and start Flask on that port. Open
-`http://127.0.0.1:5173/research` to read the committed Run 3 results.
+Flask serves the compiled React application and API on one loopback origin.
+Open `http://127.0.0.1:5001/` for analysis or `http://127.0.0.1:5001/research`
+for the historical Run 3 dashboard. This guide covers normal demonstration
+first, then full research reproduction and the extra materials for acceptance.
 
 ## Prepare the machine
 
@@ -19,44 +13,95 @@ browser and enough disk for the chosen setup. Reproduction also requires the aut
 The initial dependency/artifact acquisition can be performed on another team machine.
 Once installed and built, local demonstration requires no network beyond loopback.
 
-Use the device-specific interpreter for every install, launch and test. The following
-PowerShell commands apply once the matching lock exists. For CPU:
+Use the device-specific interpreter for every install, launch and test.
+The verified Windows environments used CPython 3.12.16 and uv 0.13.9.
+Run the CPU commands in a new environment:
 
 ```powershell
-py -3.12 -m venv .venv-cpu
+uv venv --python 3.12 .venv-cpu
 $lesionPython = '.\.venv-cpu\Scripts\python.exe'
-& $lesionPython -m pip install -r requirements-cpu.txt -r requirements-test.txt
+uv pip install --index-strategy unsafe-best-match --python $lesionPython --index-url https://pypi.org/simple -r requirements-cpu.txt -r requirements-research.txt -r requirements-test.txt
 ```
 
 For CUDA, use a separate environment:
 
 ```powershell
-py -3.12 -m venv .venv-cuda
+uv venv --python 3.12 .venv-cuda
 $lesionPython = '.\.venv-cuda\Scripts\python.exe'
-& $lesionPython -m pip install -r requirements-cu128.txt -r requirements-test.txt
+uv pip install --index-strategy unsafe-best-match --python $lesionPython --index-url https://pypi.org/simple -r requirements-cu128.txt -r requirements-research.txt -r requirements-test.txt
 ```
 
-Set `$lesionPython` to the intended interpreter in each new terminal. Separate machines
-are equally valid when the interpreter path and device are recorded for each. Build the UI:
+Set `$lesionPython` to the intended interpreter in each new terminal. Add Node 24
+and npm to PATH before building the UI. On the demonstration machine, the
+workspace-local Node installation is under `outputs/setup/node/`.
 
 ```powershell
 npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run build
 ```
 
-During initial environment preparation, resolve the candidate dependencies in the target
-environment, verify imports and a forward/backward pass on its actual device, then generate
-its platform lock. Verify a clean reinstall with the matching wheel source. For reproduction
-also install `requirements-research.txt` alongside that platform lock. T005 records the
-verified training interpreter and lock digest. The other platform has its own completion
-record in T049 and can be verified independently of training. A missing device check keeps
-final acceptance open. Inspect the active interpreter before each verification run:
+Both locks were clean-installed and checked with imports and a ResNet-50
+forward and backward pass. The CPU wheels come from
+`https://download.pytorch.org/whl/cpu` and the CUDA 12.8 wheels from
+`https://download.pytorch.org/whl/cu128`. The other pinned wheels come from
+PyPI. Check `outputs/setup/training-env.json` and
+`outputs/setup/verification-env.json` for the actual device, interpreter and
+lock digests. Inspect the active interpreter before each verification run:
 
 ```powershell
 & $lesionPython -c "import sys, torch, torchvision; print(sys.executable, torch.__version__, torchvision.__version__, torch.cuda.is_available())"
 ```
 
-## Obtain and configure a model
+## Stage the demonstration files
+
+Use the selected artifact and trusted records from an authorized team copy or
+produce them with the full reproduction instructions below. Keep these paths:
+
+| Required for | Files |
+| --- | --- |
+| Active demonstration model | `outputs/models/run3-reproduced/manifest.json` and `best.pt` in the same directory, plus the independently trusted `outputs/reproductions/run3-repro/manifest.json` |
+| Classification score validation | `outputs/evidence/parity/report.json` and `tolerances.json` |
+| Image uploads | `outputs/config/upload-policy.json` and `outputs/evidence/upload/report.json` |
+| Gallery with verified membership | Tracked `gallery/manifest.json`, the six matching originals in `data/gallery/`, and `outputs/reproductions/run3-repro/folds/splits.csv` |
+| Historical dashboard | Tracked `results/run3/` and `results/gradcam_run3/` files |
+| Replacement verification only | `outputs/models/replacement-check/manifest.json` and its `best.pt` |
+
+Preserve the activation manifest’s relative link to the trusted reproduction
+record. Compare the independently transferred verification hashes for each
+evidence file before use. Verify the activation linkage and checkpoint digest
+with the installed interpreter:
+
+```powershell
+& $lesionPython -c "from pathlib import Path; from backend.inference import validate_activation; from tools.run3_artifacts import digest; a,p,_,_=validate_activation(Path('outputs/models/run3-reproduced/manifest.json')); assert digest(p)==a['artifactDigest']; print(a['modelId'], a['profileDigest'], a['artifactDigest'])"
+```
+
+The winner is Fold 3, zero-based epoch 23, and validation macro AUC
+`0.9024071728930442`. Its checkpoint SHA-256 is
+`a1fcaf35ee9dc7fa86fef63d6a16b9d6d92fac911379666afa7c5b096c10c73e`.
+The measured upload-policy SHA-256 is
+`2b141fffd11f05c0a404391e0d9bc65c7844480a9acb534bf32dff808c28bdb5`.
+The referenced local files stay out of Git. The standard demonstration can
+use the staged artifacts without access to the full ISIC archive, parity
+capture arrays or training outputs.
+
+### Run the compiled demonstration
+
+From the repository root, after building and staging, start one server:
+
+```powershell
+$env:LESIONCAM_PORT = '5001'
+$env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
+$env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
+$env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
+& $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
+```
+
+Use the same port for both pages. Flask still serves the APIs if the frontend
+build is missing. Run the build again to restore page access. For UI development
+only, use a second terminal with `LESIONCAM_PORT=5001` and
+`npm.cmd --prefix frontend run dev`, then open port 5173.
+
+## Full research reproduction
 
 ### Prepare and audit the Run 3 inputs
 
@@ -171,16 +216,8 @@ link in each activation manifest intact. An activation path from
 `LESIONCAM_MODEL_MANIFEST` is resolved relative to the repository root unless
 it is absolute. Use a trusted local pair readable by the account running Flask.
 
-Set the primary path and start Flask from the repository root. Use the verified
-CPU interpreter or substitute `.\.venv-cuda\Scripts\python.exe`.
-
-```powershell
-$lesionPython = '.\.venv-cpu\Scripts\python.exe'
-$env:LESIONCAM_PORT = '5001'
-$env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
-$env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
-& $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
-```
+Start Flask with the compiled demonstration command above and the CPU or
+CUDA interpreter.
 
 Check `Invoke-RestMethod http://127.0.0.1:5001/api/model` in a second terminal.
 HTTP 200 with `status: ready` includes the model ID, run ID, architecture,
@@ -230,7 +267,8 @@ Use the configured Flask port for API calls. During frontend development, set
 `LESIONCAM_PORT` to the same value in the second terminal and start
 `npm.cmd --prefix frontend run dev -- --host 127.0.0.1`. Open the address Vite
 prints, with `/research` for the historical dashboard.
-The current verification uses Flask and the Vite development server.
+Final acceptance used the compiled Flask application with outbound requests
+blocked in Edge. The Vite proxy was checked separately.
 If the host reserves port 5000, set `LESIONCAM_PORT` in both terminals and pass
 that same port to Flask with `--port`. Use the chosen port in the Flask URLs.
 Vite continues to listen on port 5173 and proxies to the configured Flask port.
@@ -256,7 +294,10 @@ attribution to the selected class score and does not establish clinical validity
 
 ## Verify the installation
 
-From the repository root, run the planned automated test commands:
+From the repository root, run the automated test commands. For real artifact
+checks, stage both checkpoints, the authorized ISIC archive originals, the
+Gate P fixture registry and capture arrays, the Gate U boundary registry and
+fixtures, and the trusted split assignments.
 
 ```powershell
 & $lesionPython -m pytest backend/tests/test_upload.py
@@ -309,8 +350,10 @@ foreach ($device in @('cpu', 'cuda')) {
 Remove-Item Env:LESIONCAM_EXPECT_DEVICE
 ```
 
-Live Flask and Edge verification covers the real analysis and explanation
-workflow. Controlled tests exercise explanation failures and empty maps.
+Live Flask and Edge verification covered the real analysis and explanation
+workflow. Controlled tests cover explanation failures and empty maps. The
+project verification used the freshly installed CPU environment and the
+verified CUDA host. A separate team member has yet to repeat this walkthrough.
 
 ### Curated research gallery
 
@@ -381,3 +424,9 @@ in `outputs/verification/demo.md`, with numerical evidence in the artifact test 
 | Record real measurements | Record revision, OS, dependency versions, artifact and fixture hashes, CPU/GPU identity, precision, parity residuals and cold/warm timings. Compare with approved limits/tolerances; identify the device and each check actually exercised. |
 
 The [task list](tasks.md) tracks implementation and the evidence required for final acceptance.
+The [feature specification](spec.md), [plan](plan.md), and [API contract](contracts/openapi.json)
+record the approved design. Follow the `After` graph when working through GitHub Spec Kit.
+The local final records are `outputs/verification/demo.md`, `results.json`, and
+`acceptance.md`. The browser resource observations apply to the verified Windows
+host. The study and application are for academic research. The three-class outputs,
+gallery and heatmaps do not establish clinical validity.

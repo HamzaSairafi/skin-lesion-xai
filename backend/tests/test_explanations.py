@@ -15,6 +15,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from backend import inference
 from backend.analysis import explain_handler
 from backend.app import create_app
+from backend.inference import unavailable
 from backend.tests.test_analysis_api import BASE, MODEL
 from backend.tests.test_upload import POLICY, multipart, picture
 
@@ -128,6 +129,25 @@ def test_explain_failure_is_sanitized_and_retry_uses_same_image(endpoint, contra
     for upload, _ in seen:
         with pytest.raises(ValueError):
             upload.rgb.getpixel((0, 0))
+
+
+@pytest.mark.parametrize(("case", "status", "code"), [
+    (picture("GIF"), 415, "unsupported_format"),
+    (b"\x89PNG\r\n\x1a\nbroken", 422, "unreadable_image"),
+    ("limits_unavailable", 503, "limits_unavailable"),
+    ("model_missing", 503, "model_missing"),
+    ("model_incompatible", 503, "model_incompatible"),
+])
+def test_explain_content_and_service_errors(endpoint, contract, case, status, code):
+    app, seen, _ = endpoint
+    if case == "limits_unavailable":
+        app.extensions["upload_policy"] = None
+    elif isinstance(case, str):
+        app.extensions["model_service"] = unavailable(case, "Local model unavailable.")
+    response = send(app, body(raw=case if isinstance(case, bytes) else None))
+    assert response.status_code == status and response.json["error"]["code"] == code
+    validate(response, contract)
+    assert not seen
 
 
 class TinyCAM(nn.Module):

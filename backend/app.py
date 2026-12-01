@@ -1,7 +1,8 @@
 import os
+from pathlib import Path
 from threading import Lock
 
-from flask import Flask, jsonify, request
+from flask import Flask, abort, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from .analysis import analysis_handler, explain_handler
@@ -12,6 +13,7 @@ from .research import research
 
 
 INFERENCE_PATHS = {"/api/analyze", "/api/explain"}
+FRONTEND_DIST = Path(__file__).resolve().parents[1] / "frontend/dist"
 
 
 def create_app():
@@ -46,7 +48,7 @@ def create_app():
 
     @app.errorhandler(HTTPException)
     def api_error(error):
-        if not request.path.startswith("/api/"):
+        if request.path != "/api" and not request.path.startswith("/api/"):
             return error
         response = jsonify(error={
             "code": "invalid_request",
@@ -65,6 +67,22 @@ def create_app():
     @app.get("/api/model")
     def model_status():
         return jsonify(model_service.status())
+
+    @app.get("/")
+    @app.get("/research")
+    def frontend_page():
+        index = FRONTEND_DIST / "index.html"
+        if not index.is_file() or index.resolve() != FRONTEND_DIST / "index.html":
+            return "The frontend build is unavailable. Build the React application locally.", 503
+        return send_file(index, max_age=0)
+
+    @app.get("/assets/<path:name>")
+    def frontend_asset(name):
+        assets = FRONTEND_DIST / "assets"
+        path = (assets / name).resolve()
+        if not path.is_relative_to(assets) or not path.is_file():
+            abort(404)
+        return send_file(path)
 
     app.add_url_rule("/api/analyze", endpoint="analyze", view_func=analysis_handler(explain=explain_image),
                      methods=["POST"])

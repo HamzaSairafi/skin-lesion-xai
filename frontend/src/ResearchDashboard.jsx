@@ -235,9 +235,9 @@ export function ResearchDashboard() {
       <h1>Historical Run 3 results</h1>
       <p>Five-fold cross-validation of ResNet-50 on pooled ISIC 2017 images. Explanation results use
         held-out predictions and are summarized by ground-truth class.</p>
-      <p>These historical results describe the original Run 3 experiment. A future reproduced
-        checkpoint requires its own evaluation. For academic use, these measurements characterize
-        model behavior and do not establish clinical validity.</p>
+      <p>These historical results describe the original Run 3 experiment. They are separate from
+        the reproduced checkpoint used for live analysis. These academic measurements characterize
+        model behavior and cannot establish clinical validity.</p>
       <details>
         <summary>Sources and methodology</summary>
         <p>Classification means and standard deviations summarize scores across five test folds.

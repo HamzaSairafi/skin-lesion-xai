@@ -68,7 +68,8 @@ test('renders historical results, references and limitations after loading', asy
   expect(sanity.getAllByText('-0.1200')).toHaveLength(18)
   expect(sanity.getAllByText('22.00%')).toHaveLength(18)
   expect(screen.getByText(/sensitivity to learned model weights/i)).toBeTruthy()
-  expect(screen.getByText(/academic use.*clinical validity/i)).toBeTruthy()
+  expect(screen.getByText(/separate from the reproduced checkpoint/i)).toBeTruthy()
+  expect(screen.getByText(/academic measurements.*clinical validity/i)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Analyze' }).getAttribute('href')).toBe('/')
 })
 

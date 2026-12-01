@@ -6,6 +6,7 @@ import json
 from flask import Flask, request
 from PIL import Image
 import pytest
+from werkzeug.exceptions import ClientDisconnected
 
 from backend.images import UploadError, UploadRequest, decode_upload, load_upload_policy
 
@@ -84,6 +85,26 @@ def test_duplicate_and_truncated_multipart_close_partial_streams():
                 pytest.fail("Unexpected success")
             assert error.value.status == 400
             assert req.upload_streams and all(stream.closed for stream in req.upload_streams)
+
+
+def test_connection_interruption_closes_allocated_in_memory_stream():
+    partial = multipart(("image", "private.png", picture(), None), closing=False)
+
+    class Interrupted:
+        chunks = iter((partial,))
+
+        def read(self, _size):
+            try:
+                return next(self.chunks)
+            except StopIteration:
+                raise ClientDisconnected() from None
+
+    with request_for(partial, terminated=True) as req:
+        req.environ["wsgi.input"] = Interrupted()
+        with pytest.raises(UploadError) as failed, decode_upload(req, POLICY):
+            pytest.fail("Interrupted request reached inference")
+        assert failed.value.status == 400
+        assert req.upload_streams and all(isinstance(part, BytesIO) and part.closed for part in req.upload_streams)
 
 
 @pytest.mark.parametrize(("payload", "status"), [
