@@ -44,7 +44,7 @@ def test_inference_guard_runs_before_route_or_body(app, path, host, origin, expe
         calls.append(True)
         return "", 204
 
-    app.add_url_rule(path, view_func=probe, methods=["POST"])
+    app.view_functions[path.rsplit("/", 1)[1]] = probe
     headers = {"X-Forwarded-Host": "external.test" if expected == 204 else "127.0.0.1:5000"}
     if origin is not None:
         headers["Origin"] = origin
@@ -56,14 +56,15 @@ def test_inference_guard_runs_before_route_or_body(app, path, host, origin, expe
         assert response.json["error"]["code"] == "invalid_request"
 
 
-def test_ordinary_execution_has_no_inference_routes(app):
-    response = app.test_client().post("/api/analyze", base_url="http://127.0.0.1:5000")
-    assert response.status_code == 404
-    assert response.json["error"]["code"] == "invalid_request"
+@pytest.mark.parametrize("path", ["/api/analyze", "/api/explain"])
+def test_ordinary_routes_fail_safely_without_measured_policy(app, path):
+    response = app.test_client().post(path, base_url="http://127.0.0.1:5000")
+    assert response.status_code == 503
+    assert response.json["error"]["code"] == "limits_unavailable"
 
 
 def test_alternate_loopback_port(monkeypatch):
     monkeypatch.setenv("LESIONCAM_PORT", "5001")
     client = create_app().test_client()
     assert client.post("/api/analyze", base_url="http://127.0.0.1:5000").status_code == 403
-    assert client.post("/api/analyze", base_url="http://127.0.0.1:5001").status_code == 404
+    assert client.post("/api/analyze", base_url="http://127.0.0.1:5001").status_code == 503

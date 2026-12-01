@@ -31,12 +31,12 @@ export function response(body, status = 200, allow = '') {
 }
 
 export function backend({ model = { status: 'ready', model: MODEL }, limits = LIMITS,
-  available = true, analyze = () => response(result()) } = {}) {
+  analyze = () => response(result()), explain } = {}) {
   const fetch = vi.fn(async (path, options = {}) => {
     if (path === '/api/health') return response({ status: 'ok', uploadLimits: limits })
     if (path === '/api/model') return response(model)
-    if (options.method === 'OPTIONS') return response(null, available ? 200 : 404, 'POST, OPTIONS')
     if (path === '/api/analyze') return analyze(options)
+    if (path === '/api/explain' && explain) return explain(options)
     throw new Error(`Unexpected path ${path}`)
   })
   vi.stubGlobal('fetch', fetch)

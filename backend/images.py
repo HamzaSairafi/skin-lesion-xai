@@ -64,11 +64,18 @@ class BodyReader:
         self.remaining = limit
 
     def read(self, size):
-        data = self.stream.read(min(size, self.remaining + 1))
+        try:
+            data = self.stream.read(min(size, self.remaining + 1))
+        except RequestEntityTooLarge:
+            raise body_limit_error() from None
         self.remaining -= len(data)
         if self.remaining < 0:
-            raise UploadError(413, "image_too_large", "The multipart request exceeds the body limit.")
+            raise body_limit_error()
         return data
+
+
+def body_limit_error():
+    return UploadError(413, "image_too_large", "The multipart request exceeds the body limit.")
 
 
 class StrictParser(FormDataParser):
@@ -99,7 +106,10 @@ class UploadRequest(Request):
             # so a lengthless upload at the exact limit can still reach EOF.
             stream = self.environ["wsgi.input"]
         else:
-            stream = super()._get_stream_for_parsing()
+            try:
+                stream = super()._get_stream_for_parsing()
+            except RequestEntityTooLarge:
+                raise body_limit_error() from None
         return BodyReader(stream, self.upload_policy["maxBodyBytes"])
 
     def close_uploads(self):
@@ -117,27 +127,29 @@ class UploadRequest(Request):
 class DecodedImage:
     rgb: Image.Image
     image_id: str
+    fields: dict
 
 
-def receive_image(req, policy):
+def receive_image(req, policy, fields):
     if req.mimetype != "multipart/form-data":
         raise UploadError(415, "unsupported_format", "Send one JPEG or PNG as multipart form data.")
     req.upload_policy = policy
     req.max_content_length = policy["maxBodyBytes"]
     # Werkzeug also uses this value for the parser's working buffer.
     req.max_form_memory_size = 128 * 1024
-    req.max_form_parts = 1
+    req.max_form_parts = 1 + len(fields)
     if req.content_length is not None and req.content_length > req.max_content_length:
-        raise UploadError(413, "image_too_large", "The multipart request exceeds the body limit.")
+        raise body_limit_error()
     try:
         files, form = req.files, req.form
     except UploadError:
         raise
     except (ValueError, BadRequest, RequestEntityTooLarge):
-        raise UploadError(400, "invalid_request", "Send exactly one image field in a valid multipart request.") from None
-    if form or set(files) != {"image"} or len(files.getlist("image")) != 1:
-        raise UploadError(400, "invalid_request", "Send exactly one image field.")
-    return files["image"].stream
+        raise UploadError(400, "invalid_request", "Send the required fields in a valid multipart request.") from None
+    if (set(files) != {"image"} or len(files.getlist("image")) != 1 or set(form) != set(fields)
+            or any(len(form.getlist(name)) != 1 for name in fields)):
+        raise UploadError(400, "invalid_request", "Send each required multipart field exactly once.")
+    return files["image"].stream, {name: form[name] for name in fields}
 
 
 def decode_raster(stream, policy):
@@ -173,14 +185,16 @@ def decode_raster(stream, policy):
 
 
 @contextmanager
-def decode_upload(req, policy):
+def decode_upload(req, policy, *, fields=(), validate=None):
     try:
-        stream = receive_image(req, policy)
+        stream, values = receive_image(req, policy, fields)
         with stream.getbuffer() as original:
             image_id = sha256(original).hexdigest()
+        if validate is not None:
+            validate(values, image_id)
         with decode_raster(stream, policy) as rgb:
             try:
-                yield DecodedImage(rgb, image_id)
+                yield DecodedImage(rgb, image_id, values)
             finally:
                 rgb.close()
     finally:

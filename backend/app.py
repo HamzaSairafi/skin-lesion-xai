@@ -4,8 +4,9 @@ from threading import Lock
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from .analysis import analysis_handler, explain_handler
 from .images import PUBLIC_LIMITS, UploadRequest, load_upload_policy
-from .inference import load_score_tolerance, load_service
+from .inference import explain_image, load_score_tolerance, load_service
 from .research import research
 
 
@@ -64,5 +65,9 @@ def create_app():
     def model_status():
         return jsonify(model_service.status())
 
+    app.add_url_rule("/api/analyze", endpoint="analyze", view_func=analysis_handler(explain=explain_image),
+                     methods=["POST"])
+    app.add_url_rule("/api/explain", endpoint="explain", view_func=explain_handler(explain=explain_image),
+                     methods=["POST"])
     app.register_blueprint(research)
     return app

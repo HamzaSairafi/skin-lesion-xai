@@ -1,3 +1,5 @@
+from base64 import b64encode
+from contextlib import nullcontext
 from hashlib import sha256
 from io import BytesIO
 from types import SimpleNamespace
@@ -37,9 +39,9 @@ def service(monkeypatch):
         return {"status": "empty", "target": target}
 
     hooks = SimpleNamespace(classify=classify, explain=explain)
-    app.add_url_rule("/api/analyze", view_func=analysis_handler(
+    app.view_functions["analyze"] = analysis_handler(
         explain=lambda *args: hooks.explain(*args), classify=lambda *args: hooks.classify(*args),
-    ), methods=["POST"])
+    )
     return app, hooks, seen
 
 
@@ -123,8 +125,8 @@ def test_public_errors_and_cleanup(service, condition, status, code, contract, c
             upload.rgb.getpixel((0, 0))
 
 
-def test_production_analysis_route_absent_and_default_health_independent(service):
-    assert create_app().test_client().options("/api/analyze", base_url=BASE).status_code == 404
+def test_production_analysis_route_present_and_default_health_independent(service):
+    assert create_app().test_client().options("/api/analyze", base_url=BASE).status_code == 200
     app, _, _ = service
     assert app.test_client().get("/api/health").json["uploadLimits"] == {
         key: value for key, value in POLICY.items() if key != "maxBodyBytes"
@@ -137,10 +139,6 @@ def test_request_admission_does_not_queue_uploads(service, contract):
         response = post(app)
     assert response.status_code == 503 and not captured
     validate(response, contract)
-from base64 import b64encode
-from contextlib import nullcontext
-
-
 @pytest.mark.parametrize("logits", [
     torch.tensor([[float("nan"), 0, 0]]), torch.tensor([[0, 0]]),
     torch.tensor([[0, 0, 0]], dtype=torch.float64), torch.tensor([[1., 1., 0.]]),

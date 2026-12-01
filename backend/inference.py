@@ -1,9 +1,11 @@
 """Validate and restore the configured Run 3 model for one Flask process."""
 
 from _thread import LockType
+from base64 import b64encode
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 import hashlib
+from io import BytesIO
 import json
 import logging
 import math
@@ -17,7 +19,7 @@ from PIL import Image
 import torch
 from torch import nn
 
-from lesioncam import data
+from lesioncam import data, gradcam
 from lesioncam.config import CLASSES, Config
 from lesioncam.gradcam import target_layer
 from lesioncam.model import build_model
@@ -224,6 +226,71 @@ def classify_image(runtime, upload, tolerance):
     index = max(range(len(CLASSES)), key=scores.__getitem__)
     validate_scores(scores, index, tolerance)
     return ClassificationResult(runtime.metadata["modelId"], upload.image_id, scores, index)
+
+
+@dataclass(frozen=True)
+class Attribution:
+    model_id: str
+    image_id: str
+    index: int
+    native: torch.Tensor
+    full: torch.Tensor
+    empty: bool
+
+
+def validate_map(values, shape):
+    if tuple(values.shape) != shape or values.dtype != torch.float32:
+        raise ValueError("Unexpected attribution shape or dtype")
+    minimum, maximum = torch.aminmax(values)
+    if not 0 <= minimum.item() <= maximum.item() <= 1:
+        raise ValueError("Attribution values must be finite and normalized")
+
+
+def compute_attribution(runtime, upload, target):
+    if target not in CLASSES or tuple(runtime.metadata["classes"]) != CLASSES:
+        raise ValueError("Invalid attribution target or class order")
+    if runtime.metadata["architecture"] != "resnet50":
+        raise ValueError("Unsupported attribution grid")
+    index = CLASSES.index(target)
+    tensor = preprocess_rgb(runtime, upload.rgb)
+    size = (upload.rgb.height, upload.rgb.width)
+    with runtime.operation() as model:
+        camera = gradcam.GradCAM(model, gradcam.target_layer(model, "resnet50"))
+        try:
+            _, (grid,) = camera(tensor.to(runtime.device), [torch.tensor([index], device=runtime.device)])
+        finally:
+            try:
+                camera.remove()
+            finally:
+                camera._acts = None
+        validate_map(grid, (1, 7, 7))
+        native = grid[0].detach()
+        full = gradcam.upsample(native, size).detach()
+        validate_map(full, size)
+        empty = not torch.any(native).item()
+        return Attribution(runtime.metadata["modelId"], upload.image_id, index, native.cpu(), full.cpu(), empty)
+
+
+def render_attribution(attribution):
+    target = CLASSES[attribution.index]
+    if attribution.empty:
+        return {"status": "empty", "target": target}
+    values = attribution.full.numpy()
+    rgba = np.empty((*values.shape, 4), dtype=np.uint8)
+    rgba[..., 0] = 255
+    rgba[..., 1] = values * 180
+    rgba[..., 2] = (1 - values) * 100
+    rgba[..., 3] = np.maximum(values * 255, values > 0)
+    with Image.fromarray(rgba) as image, BytesIO() as output:
+        image.save(output, format="PNG")
+        width, height = image.size
+        with output.getbuffer() as png:
+            encoded = b64encode(png).decode("ascii")
+    return {"status": "ok", "target": target, "width": width, "height": height, "pngBase64": encoded}
+
+
+def explain_image(runtime, upload, target):
+    return render_attribution(compute_attribution(runtime, upload, target))
 
 
 @dataclass

@@ -1,9 +1,8 @@
 # Local setup and validation guide
 
-The historical dashboard, model availability API and bounded preview run through
-the local development servers. The upload decoder and classification function
-have been verified separately. Analysis submission and the gallery become
-available when their real route dependencies are connected.
+The historical dashboard, image classification and interactive Grad-CAM run through
+the local development servers. Gallery integration and final Flask-hosted React
+acceptance are subsequent work.
 
 For the dashboard, use the two-terminal startup in the [README](../../README.md).
 With Node 24 and npm on PATH, run `npm.cmd --prefix frontend ci` and
@@ -193,7 +192,7 @@ actual device. HTTP 200 with `status: unavailable` includes a sanitized
 The loader uses CUDA when PyTorch reports availability and CPU otherwise.
 If CUDA reports availability and initialization fails, the response remains
 `unavailable` and identifies the CUDA initialization failure. The model starts
-in eval mode with FP32 parameters and no warm-up forward. Future model operations
+in eval mode with FP32 parameters and no warm-up forward. Classification and Grad-CAM
 use the model lock and run with autocast disabled. TF32 is disabled, float32
 matmul precision is highest, and intra-op and inter-op thread counts are four
 and one as in Gate P.
@@ -203,8 +202,7 @@ Stop Flask, set `LESIONCAM_MODEL_MANIFEST` to
 command. Confirm Fold 0, epoch 13 and its distinct model ID. Restore the primary
 path, restart and verify Fold 3, epoch 23 and the winner's model ID. A process
 loads its configured model at startup. These checks verify artifact restoration
-and public metadata. Classification has separate device-specific parity tests.
-End-to-end analysis and Grad-CAM parity are future verification steps.
+and public metadata. Classification and Grad-CAM have separate device-specific parity tests.
 
 ### Upload policy and preview
 
@@ -225,17 +223,36 @@ On the analysis page, choose a JPEG or PNG to see a bounded preview and the
 current model. The page rejects oversized files before creating a preview
 and reports unsupported or unreadable headers. For tagged JPEGs and PNGs it
 preserves the original raster by omitting orientation metadata from the
-preview Blob. The selected file's original bytes stay in browser memory.
-The page reports submission unavailable while `/api/analyze` is unregistered.
+preview Blob. The selected file's original bytes stay in browser memory and
+are resubmitted unchanged for each requested target.
 
 Use the configured Flask port for API calls. During frontend development, set
 `LESIONCAM_PORT` to the same value in the second terminal and start
 `npm.cmd --prefix frontend run dev -- --host 127.0.0.1`. Open the address Vite
 prints, with `/research` for the historical dashboard.
-The normal demonstration serves the built assets through Flask.
+The current verification uses Flask and the Vite development server.
 If the host reserves port 5000, set `LESIONCAM_PORT` in both terminals and pass
 that same port to Flask with `--port`. Use the chosen port in the Flask URLs.
 Vite continues to listen on port 5173 and proxies to the configured Flask port.
+
+### Analyze and inspect an explanation
+
+Choose a supported dermoscopic image and click **Analyze**. The page shows
+the predicted class, ordered scores, original image and the predicted class's
+Grad-CAM. Select MEL, SK or NV to change the target without rerunning classification.
+Adjust **Overlay opacity** to change the display locally.
+
+An empty map reports no positive attribution. When an explanation fails, the
+verified classification stays visible and **Retry explanation** repeats only
+the explanation request. If the image or model identity changes, the page
+refreshes model information and requires a fresh analysis.
+
+The server enforces the frozen Gate P score unit-sum tolerance before returning
+classification. The browser checks the contract fields, score range and finiteness,
+MEL/SK/NV ordering, first argmax and identities. The public contract supplies
+no numerical tolerance, so normalization is enforced at the server boundary.
+Model scores are not diagnostic probabilities. Grad-CAM indicates positive
+attribution to the selected class score and does not establish clinical validity.
 
 ## Verify the installation
 
@@ -279,10 +296,21 @@ foreach ($device in @('cpu', 'cuda')) {
 Remove-Item Env:LESIONCAM_EXPECT_DEVICE
 ```
 
-These tests exercise the application decoder and classifier with real
-multipart bytes and frozen tolerances. The ordinary browser can exercise
-preview and availability. Submission and explanation outcomes are exercised
-through controlled tests until T037 connects the real explanation dependency.
+For real Grad-CAM parity, use the same artifacts and run both device environments
+against the frozen reference captures. This compares the native 7 × 7 and
+full-resolution numerical maps before the PNG presentation check.
+
+```powershell
+foreach ($device in @('cpu', 'cuda')) {
+    $env:LESIONCAM_EXPECT_DEVICE = $device
+    & ".\.venv-$device\Scripts\python.exe" -m pytest -q -s -m artifact backend/tests/test_cam_artifact.py
+    if ($LASTEXITCODE -ne 0) { throw "Grad-CAM parity failed on $device" }
+}
+Remove-Item Env:LESIONCAM_EXPECT_DEVICE
+```
+
+Live Flask and Edge verification covers the real analysis and explanation
+workflow. Controlled tests exercise explanation failures and empty maps.
 
 Run final browser checks against the **built React application served by Flask** on loopback.
 Record the build revision, browser and version, machine, actual inference device, loaded

@@ -62,7 +62,7 @@ test('retains verified scores when the initial explanation fails', async () => {
   await select()
   fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
   await screen.findByRole('table', { name: 'Model scores' })
-  expect(screen.queryByRole('alert')).toBeNull()
+  expect((await screen.findByRole('alert')).textContent).toBe('Explanation failed.')
 })
 test.each([
   [result({ imageId: 'b'.repeat(64) })],
@@ -110,11 +110,11 @@ test('unmount aborts a pending request and discards its delayed completion', asy
   expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
 })
 
-test('with the route absent the preview remains available and no analysis POST is made', async () => {
-  const requests = backend({ available: false })
+test('an unavailable model leaves the preview available and disables submission', async () => {
+  const requests = backend({ model: { status: 'unavailable', error: { code: 'model_missing', message: 'Model missing.' } } })
   render(<Analysis />)
   await select()
-  expect(screen.getByText(/analysis submission is unavailable/i)).toBeTruthy()
+  expect(screen.getByText('Model missing.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
   expect(requests.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false)
 })

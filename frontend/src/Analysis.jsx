@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiJson, canAnalyze } from './api.js'
+import { apiJson } from './api.js'
+import { decodeExplanation, Explanation } from './Explanation.jsx'
 import { preparePreview } from './preview.js'
 import './analysis.css'
 
@@ -27,10 +28,13 @@ function exactKeys(value, keys) {
   return value && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
 }
 
-function classificationFrom(result, model, imageId, image) {
+function classificationFrom(result, model, imageId) {
   const classification = result?.classification
   const scores = classification?.scores
-  const explanation = result?.explanation
+  if ((isModel(result?.model) && result.model.modelId !== model.modelId)
+      || (typeof result?.imageId === 'string' && digestPattern.test(result.imageId) && result.imageId !== imageId)) {
+    throw staleIdentity()
+  }
   if (!exactKeys(result, ['model', 'imageId', 'classification', 'explanation'])
       || !isModel(result.model) || result.model.modelId !== model.modelId || result.imageId !== imageId
       || !exactKeys(classification, ['predictedClass', 'scores']) || !Array.isArray(scores)
@@ -39,17 +43,23 @@ function classificationFrom(result, model, imageId, image) {
     throw new Error('The backend returned an invalid or mismatched analysis result.')
   }
   const predicted = scores.reduce((best, row) => row.score > best.score ? row : best)
-  const behavior = explanation?.status
-  if (classification.predictedClass !== predicted.classId || explanation?.target !== predicted.classId
-      || !(behavior === 'empty' && exactKeys(explanation, ['status', 'target'])
-        || behavior === 'error' && exactKeys(explanation, ['status', 'target', 'error'])
-        && explanation.error?.code === 'explanation_failed' && typeof explanation.error.message === 'string'
-        || behavior === 'ok' && exactKeys(explanation, ['status', 'target', 'width', 'height', 'pngBase64'])
-        && explanation.width === image.width && explanation.height === image.height
-        && typeof explanation.pngBase64 === 'string' && explanation.pngBase64)) {
+  // The backend enforces the frozen FP32 unit-sum tolerance. The wire contract
+  // supplies no numerical tolerance for the browser to enforce independently.
+  if (classification.predictedClass !== predicted.classId) {
     throw new Error('The backend returned an inconsistent analysis result.')
   }
   return classification
+}
+
+function staleIdentity() {
+  return Object.assign(new Error('The model or image identity changed. Analyze the image again.'), { status: 409 })
+}
+
+function imageForm(selection) {
+  const form = new FormData()
+  form.append('image', selection.file.slice(0, selection.file.size, `image/${selection.format}`),
+    selection.format === 'jpeg' ? 'image.jpg' : 'image.png')
+  return form
 }
 
 export function Analysis() {
@@ -57,11 +67,13 @@ export function Analysis() {
   const [connection, setConnection] = useState({ checking: true })
   const [selection, setSelection] = useState(null)
   const [result, setResult] = useState(null)
+  const [explanation, setExplanation] = useState(null)
   const [error, setError] = useState(null)
   const [previewing, setPreviewing] = useState(false)
   const [processing, setProcessing] = useState(false)
   const generation = useRef(0)
   const objectUrl = useRef(null)
+  const mapUrl = useRef(null)
   const submission = useRef(null)
 
   function releasePreview() {
@@ -69,11 +81,21 @@ export function Analysis() {
     objectUrl.current = null
   }
 
+  function releaseMap() {
+    if (mapUrl.current) URL.revokeObjectURL(mapUrl.current)
+    mapUrl.current = null
+  }
+
+  function clearMap() {
+    releaseMap()
+    setExplanation(null)
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    Promise.all([apiJson('/api/health', { signal }), apiJson('/api/model', { signal }), canAnalyze(signal)])
-      .then(([health, status, available]) => {
+    Promise.all([apiJson('/api/health', { signal }), apiJson('/api/model', { signal })])
+      .then(([health, status]) => {
         if (signal.aborted) return
         const limits = health?.uploadLimits
         if (health?.status !== 'ok' || !(limits === null || limitKeys.every(key =>
@@ -84,7 +106,7 @@ export function Analysis() {
             || status?.status === 'unavailable' && typeof status.error?.message === 'string')) {
           throw new Error('The backend returned invalid model status.')
         }
-        setConnection({ limits, model: status.model, unavailable: status.error?.message, available })
+        setConnection({ limits, model: status.model, unavailable: status.error?.message })
       })
       .catch(error => {
         if (!signal.aborted) setConnection({ error: error.message })
@@ -96,6 +118,7 @@ export function Analysis() {
     generation.current += 1
     submission.current?.abort()
     releasePreview()
+    releaseMap()
   }, [])
 
   async function selectImage(event) {
@@ -104,6 +127,7 @@ export function Analysis() {
     event.target.value = ''
     const current = ++generation.current
     releasePreview()
+    clearMap()
     setSelection(null)
     setResult(null)
     setError(null)
@@ -128,33 +152,53 @@ export function Analysis() {
     submission.current = null
     setProcessing(false)
     releasePreview()
+    clearMap()
     setSelection(null)
     setResult(null)
     setError({ message: 'The browser could not decode this image preview.' })
   }
 
-  async function analyze() {
-    if (!selection || !connection.available || !connection.model || !connection.limits || submission.current) return
+  function refreshStale() {
+    clearMap()
+    setResult(null)
+    setError({ message: staleIdentity().message })
+    setConnection({ checking: true })
+    refresh(value => value + 1)
+  }
+
+  async function storeMap(payload, target, image, active) {
+    try {
+      const { blob, ...map } = await decodeExplanation(payload, target, image)
+      if (!active()) return
+      if (blob) mapUrl.current = URL.createObjectURL(blob)
+      setExplanation({ ...map, url: mapUrl.current })
+    } catch (error) {
+      if (active()) setExplanation({ status: 'error', target, message: error.message })
+    }
+  }
+
+  function mapFailed(value) {
+    if (mapUrl.current !== value.url) return
+    releaseMap()
+    setExplanation({ status: 'error', target: value.target, message: 'The browser could not display the attribution image.' })
+  }
+
+  async function submit(mode, operation, failed) {
+    if (submission.current) return
     const controller = new AbortController()
     submission.current = controller
     const current = generation.current
     const { signal } = controller
-    setProcessing(true)
+    const active = () => !signal.aborted && generation.current === current
+    setProcessing(mode)
     setError(null)
-    setResult(null)
     try {
-      const hash = await crypto.subtle.digest('SHA-256', await selection.file.arrayBuffer())
-      const imageId = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
-      if (signal.aborted) return
-      const form = new FormData()
-      form.append('image', selection.file.slice(0, selection.file.size, `image/${selection.format}`),
-        selection.format === 'jpeg' ? 'image.jpg' : 'image.png')
-      const reply = await apiJson('/api/analyze', { form, signal })
-      if (!signal.aborted && generation.current === current) {
-        setResult(classificationFrom(reply, connection.model, imageId, selection))
-      }
+      await operation(signal, active)
     } catch (error) {
-      if (!signal.aborted && generation.current === current) setError({ message: error.message, retry: true })
+      if (active()) {
+        if (error.status === 409) refreshStale()
+        else failed(error)
+      }
     } finally {
       if (!signal.aborted && submission.current === controller) {
         submission.current = null
@@ -163,10 +207,48 @@ export function Analysis() {
     }
   }
 
+  function analyze() {
+    if (!selection || !connection.model || !connection.limits || submission.current) return
+    clearMap()
+    setResult(null)
+    return submit('analysis', async (signal, active) => {
+      const hash = await crypto.subtle.digest('SHA-256', await selection.file.arrayBuffer())
+      const imageId = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+      if (!active()) return
+      const reply = await apiJson('/api/analyze', { form: imageForm(selection), signal })
+      if (!active()) return
+      const classification = classificationFrom(reply, connection.model, imageId)
+      setResult({ ...classification, imageId, modelId: reply.model.modelId })
+      const target = classification.predictedClass
+      setExplanation({ status: 'loading', target })
+      await storeMap(reply.explanation, target, selection, active)
+    }, error => setError({ message: error.message, retry: true }))
+  }
+
+  function changeTarget(target, retry = false) {
+    if (!selection || !result || submission.current || (!retry && target === explanation.target)) return
+    releaseMap()
+    setExplanation({ status: 'loading', target })
+    return submit('explanation', async (signal, active) => {
+      const form = imageForm(selection)
+      form.append('modelId', result.modelId)
+      form.append('imageId', result.imageId)
+      form.append('target', target)
+      const reply = await apiJson('/api/explain', { form, signal })
+      if (!active()) return
+      if (!exactKeys(reply, ['modelId', 'imageId', 'explanation'])) {
+        throw new Error('The backend returned an invalid explanation result.')
+      }
+      if (reply.modelId !== result.modelId || reply.imageId !== result.imageId) throw staleIdentity()
+      await storeMap(reply.explanation, target, selection, active)
+    }, error => setExplanation({ status: 'error', target, message: error.message }))
+  }
+
   function reconnect() {
     if (submission.current) return
     generation.current += 1
     releasePreview()
+    clearMap()
     setSelection(null)
     setResult(null)
     setError(null)
@@ -176,13 +258,14 @@ export function Analysis() {
   }
 
   const { limits, model } = connection
-  const disabled = !selection || processing || !connection.available || !limits || !model
+  const disabled = !selection || processing || !limits || !model
   return (
     <main className="analysis-page">
       <header>
         <h1>Image analysis</h1>
         <p>For academic research. Only dermoscopic images are intended. The output is not a medical diagnosis.</p>
         <p>Supported classes are {order.map(id => classes[id]).join(', ')}. Arbitrary skin conditions are outside its validated scope.</p>
+        <p>Model scores are not diagnostic probabilities.</p>
       </header>
       <div className="analysis-grid">
         <section className="analysis-panel" aria-labelledby="selection-heading">
@@ -197,9 +280,9 @@ export function Analysis() {
             alt="Selected image preview" onError={() => previewFailed(selection)} />}
           {error && <p role="alert">{error.message}</p>}
           <button type="button" onClick={analyze} disabled={disabled}>
-            {processing ? 'Analyzing…' : error?.retry ? 'Retry analysis' : 'Analyze'}
+            {processing === 'analysis' ? 'Analyzing…' : error?.retry ? 'Retry analysis' : 'Analyze'}
           </button>
-          {processing && <p role="status">Analyzing the selected image…</p>}
+          {processing === 'analysis' && <p role="status">Analyzing the selected image…</p>}
         </section>
         <section className="analysis-panel" aria-labelledby="model-heading">
           <h2 id="model-heading">Active model</h2>
@@ -214,8 +297,6 @@ export function Analysis() {
             {model.epoch !== null && <><dt>Epoch</dt><dd>{model.epoch}</dd></>}
             <dt>Model ID</dt><dd><code>{model.modelId}</code></dd>
           </dl>}
-          {!connection.checking && !connection.error && !connection.available
-            && <p>Analysis submission is unavailable in this build. You can preview images when upload limits are available.</p>}
           <button type="button" onClick={reconnect} disabled={connection.checking || processing}>Check backend</button>
           {result && <section>
             <h2>Classification</h2>
@@ -230,6 +311,8 @@ export function Analysis() {
           </section>}
         </section>
       </div>
+      {selection && result && explanation && <Explanation image={selection} value={explanation}
+        classes={classes} locked={Boolean(processing)} onTarget={changeTarget} onMapError={mapFailed} />}
     </main>
   )
 }

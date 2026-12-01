@@ -16,7 +16,17 @@
 .analysis-panel button { padding: 0.45rem 0.75rem; }
 .analysis-preview { display: block; max-width: 100%; max-height: 28rem; margin: 0.75rem 0; object-fit: contain; }
 .analysis-panel > section { margin-top: 1rem; }
+.explanation { margin-top: 1rem; }
+.explanation fieldset button { margin-right: .4rem; }
+.explanation [aria-pressed=true] { font-weight: 700; }
+.explanation-images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.explanation-images figure { margin: 0; }
+.explanation-images figcaption { margin-bottom: .4rem; }
+.explanation-images img { display: block; width: 100%; height: auto; }
+.explanation-overlay { position: relative; }
+.explanation-overlay .explanation-layer { position: absolute; inset: 0; }
 
 @media (max-width: 44rem) {
   .analysis-grid { grid-template-columns: 1fr; }
+  .explanation-images { grid-template-columns: 1fr; }
 }
