@@ -14,3 +14,5 @@ cache/
 *.pth
 kaggle.json
 .env
+.env.*
+!.env.example

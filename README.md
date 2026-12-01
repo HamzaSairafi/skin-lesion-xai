@@ -82,18 +82,25 @@ Both dependency locks were checked with fresh installs. [Local setup and validat
 
 For the normal demonstration, use one loopback Flask server. First install the
 locked dependencies and stage the trusted runtime files listed in the local guide.
-Run these commands from the repository root. Use the CPU interpreter below or
-substitute `..venv-cudaScriptspython.exe`. The verified Windows host uses port 5001.
+Run these commands from the repository root. The [example](.env.example) selects
+Fold 3, the measured upload policy and the curated gallery. Use the CUDA
+interpreter below or substitute `./.venv-cpu/Scripts/python.exe`. Invoking the
+environment's Python directly avoids needing to activate it.
 
 ```powershell
-npm.cmd --prefix frontend ci
-npm.cmd --prefix frontend run build
-$env:LESIONCAM_PORT = '5001'
-$env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
-$env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
-$env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
-& .\.venv-cpu\Scripts\python.exe -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (-not (Test-Path frontend/dist/index.html)) {
+    if (-not (Test-Path frontend/node_modules/vite/package.json)) { npm.cmd --prefix frontend ci }
+    npm.cmd --prefix frontend run build
+}
+& ./.venv-cuda/Scripts/python.exe -m backend
 ```
+
+Edit the root `.env` using plain `NAME=value` lines and repository-relative paths.
+PowerShell environment variables override the file. If port 5001 is occupied,
+reuse the running LesionCAM instance after checking `/api/model`, or change
+`LESIONCAM_PORT` in `.env` to a free port such as 5002 before a fresh launch.
+Use that port for both pages.
 
 Visit `http://127.0.0.1:5001/research` for the historical dashboard. It runs with
 the committed CSV and JSON files even when the model and upload policy are
@@ -112,13 +119,18 @@ correctness or clinical validity. Both compiled pages and their assets run
 without external network access after dependencies and artifacts are staged.
 
 For frontend development, keep Flask running and use Vite in a second terminal
-with the same backend port. Open `http://127.0.0.1:5173/` or
+from the repository root. Vite reads the backend port from the shared `.env`.
+If you override that port in PowerShell, set it in both terminals.
+Open `http://127.0.0.1:5173/` or
 `http://127.0.0.1:5173/research`.
 
 ```powershell
-$env:LESIONCAM_PORT = '5001'
 npm.cmd --prefix frontend run dev
 ```
+
+If Node is absent from PATH on the verification machine, prepend the installed
+`node-v24*` directory under `outputs/setup/node/` in the Vite terminal.
+Use the [manual testing checklist](docs/manual-testing.md) for the walkthrough.
 
 #### Stage and use the curated gallery
 

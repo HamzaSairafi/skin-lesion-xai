@@ -86,20 +86,25 @@ capture arrays or training outputs.
 
 ### Run the compiled demonstration
 
-From the repository root, after building and staging, start one server:
+From the repository root, after building and staging, create the shared local
+configuration and start one server:
 
 ```powershell
-$env:LESIONCAM_PORT = '5001'
-$env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
-$env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
-$env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
-& $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+& $lesionPython -m backend
 ```
 
-Use the same port for both pages. Flask still serves the APIs if the frontend
-build is missing. Run the build again to restore page access. For UI development
-only, use a second terminal with `LESIONCAM_PORT=5001` and
-`npm.cmd --prefix frontend run dev`, then open port 5173.
+The root `.env` defaults to port 5001 and the selected Fold 3 model. Edit it
+using plain `NAME=value` lines and repository-relative paths. Shell variables
+override file values. If 5001 is occupied, reuse the running demo after checking
+`/api/model`, or change the port in `.env` and use it for both pages.
+The launcher binds to 127.0.0.1 and serves one request at a time. APIs remain
+available if the frontend build is missing. Run the build to restore page access.
+
+For UI development, keep Flask running and use a second PowerShell terminal at
+the repository root for `npm.cmd --prefix frontend run dev`. Vite reads only
+the backend port from the shared root `.env`. The compiled pages use the Flask
+origin. See the [manual testing checklist](../../docs/manual-testing.md).
 
 ## Full research reproduction
 
@@ -263,14 +268,14 @@ preserves the original raster by omitting orientation metadata from the
 preview Blob. The selected file's original bytes stay in browser memory and
 are resubmitted unchanged for each requested target.
 
-Use the configured Flask port for API calls. During frontend development, set
-`LESIONCAM_PORT` to the same value in the second terminal and start
+Use the configured Flask port for API calls. During frontend development, use
+the same `.env` or match any PowerShell `LESIONCAM_PORT` override in both
+terminals. Start
 `npm.cmd --prefix frontend run dev -- --host 127.0.0.1`. Open the address Vite
 prints, with `/research` for the historical dashboard.
 Final acceptance used the compiled Flask application with outbound requests
 blocked in Edge. The Vite proxy was checked separately.
-If the host reserves port 5000, set `LESIONCAM_PORT` in both terminals and pass
-that same port to Flask with `--port`. Use the chosen port in the Flask URLs.
+Use the chosen port in the Flask URLs.
 Vite continues to listen on port 5173 and proxies to the configured Flask port.
 
 ### Analyze and inspect an explanation
