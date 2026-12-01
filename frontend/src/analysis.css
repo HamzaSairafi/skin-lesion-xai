@@ -30,3 +30,36 @@
   .analysis-grid { grid-template-columns: 1fr; }
   .explanation-images { grid-template-columns: 1fr; }
 }
+.gallery {
+  margin-top: 1rem;
+}
+
+.gallery-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.gallery-groups ul {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery-groups li {
+  padding: 0.75rem;
+  border: 1px solid #d6dce1;
+  border-radius: 0.5rem;
+}
+
+.gallery-groups img {
+  display: block;
+  width: 100%;
+  height: 8rem;
+  object-fit: contain;
+}
+
+.gallery-groups p {
+  margin: 0.45rem 0;
+}

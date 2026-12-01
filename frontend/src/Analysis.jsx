@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiJson } from './api.js'
+import { apiBlob, apiJson } from './api.js'
 import { decodeExplanation, Explanation } from './Explanation.jsx'
+import { Gallery } from './Gallery.jsx'
 import { preparePreview } from './preview.js'
 import './analysis.css'
 
@@ -70,11 +71,13 @@ export function Analysis() {
   const [explanation, setExplanation] = useState(null)
   const [error, setError] = useState(null)
   const [previewing, setPreviewing] = useState(false)
+  const [galleryChoice, setGalleryChoice] = useState(null)
   const [processing, setProcessing] = useState(false)
   const generation = useRef(0)
   const objectUrl = useRef(null)
   const mapUrl = useRef(null)
   const submission = useRef(null)
+  const galleryRequest = useRef(null)
 
   function releasePreview() {
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current)
@@ -117,31 +120,54 @@ export function Analysis() {
   useEffect(() => () => {
     generation.current += 1
     submission.current?.abort()
+    galleryRequest.current?.abort()
     releasePreview()
     releaseMap()
   }, [])
 
-  async function selectImage(event) {
-    if (submission.current || !connection.limits) return
+  function selectImage(event) {
+    if (submission.current || galleryRequest.current || !connection.limits) return
     const file = event.target.files[0]
     event.target.value = ''
+    setGalleryChoice(null)
+    return select(() => file, null)
+  }
+
+  async function select(getFile, example) {
     const current = ++generation.current
     releasePreview()
     clearMap()
     setSelection(null)
     setResult(null)
     setError(null)
-    setPreviewing(Boolean(file))
-    if (!file) return
+    setPreviewing(true)
     try {
+      const file = await getFile()
+      if (!file || generation.current !== current) return
       const { blob, ...metadata } = await preparePreview(file, connection.limits)
       if (generation.current !== current) return
       objectUrl.current = URL.createObjectURL(blob)
-      setSelection({ ...metadata, file, url: objectUrl.current })
+      setSelection({ ...metadata, file, url: objectUrl.current, datasetLabel: example?.label })
     } catch (error) {
-      if (generation.current === current) setError({ message: error.message })
+      if (generation.current === current) {
+        if (example) setGalleryChoice({ example, error: error.message })
+        else setError({ message: error.message })
+      }
     } finally {
       if (generation.current === current) setPreviewing(false)
+    }
+  }
+
+  async function chooseGallery(example) {
+    if (submission.current || galleryRequest.current || previewing || !connection.limits) return
+    const controller = new AbortController()
+    galleryRequest.current = controller
+    setGalleryChoice({ example, loading: true })
+    try {
+      await select(() => apiBlob(example.imageUrl, { signal: controller.signal }), example)
+    } finally {
+      galleryRequest.current = null
+      if (!controller.signal.aborted) setGalleryChoice(choice => choice?.error ? choice : null)
     }
   }
 
@@ -208,7 +234,7 @@ export function Analysis() {
   }
 
   function analyze() {
-    if (!selection || !connection.model || !connection.limits || submission.current) return
+    if (!selection || !connection.model || !connection.limits || submission.current || galleryRequest.current) return
     clearMap()
     setResult(null)
     return submit('analysis', async (signal, active) => {
@@ -245,7 +271,7 @@ export function Analysis() {
   }
 
   function reconnect() {
-    if (submission.current) return
+    if (submission.current || galleryRequest.current) return
     generation.current += 1
     releasePreview()
     clearMap()
@@ -253,6 +279,7 @@ export function Analysis() {
     setResult(null)
     setError(null)
     setPreviewing(false)
+    setGalleryChoice(null)
     setConnection({ checking: true })
     refresh(value => value + 1)
   }
@@ -272,12 +299,13 @@ export function Analysis() {
           <h2 id="selection-heading">Select an image</h2>
           <label htmlFor="dermoscopic-file">Dermoscopic image</label>
           <input id="dermoscopic-file" type="file" accept="image/jpeg,image/png"
-            onChange={selectImage} disabled={!limits || processing} />
+            onChange={selectImage} disabled={!limits || processing || galleryChoice?.loading} />
           <p>JPEG or PNG{limits && ` · Up to ${limits.maxBytes.toLocaleString('en-US')} bytes · ${limits.maxWidth} × ${limits.maxHeight} px · ${limits.maxPixels.toLocaleString('en-US')} pixels`}</p>
           {!connection.checking && !connection.error && !limits && <p>Upload limits are unavailable.</p>}
           {previewing && <p role="status">Preparing preview…</p>}
           {selection && <img className="analysis-preview" src={selection.url} key={selection.url}
             alt="Selected image preview" onError={() => previewFailed(selection)} />}
+          {selection?.datasetLabel && <p>Selected dataset label · {classes[selection.datasetLabel]}</p>}
           {error && <p role="alert">{error.message}</p>}
           <button type="button" onClick={analyze} disabled={disabled}>
             {processing === 'analysis' ? 'Analyzing…' : error?.retry ? 'Retry analysis' : 'Analyze'}
@@ -297,7 +325,7 @@ export function Analysis() {
             {model.epoch !== null && <><dt>Epoch</dt><dd>{model.epoch}</dd></>}
             <dt>Model ID</dt><dd><code>{model.modelId}</code></dd>
           </dl>}
-          <button type="button" onClick={reconnect} disabled={connection.checking || processing}>Check backend</button>
+          <button type="button" onClick={reconnect} disabled={connection.checking || processing || galleryChoice?.loading}>Check backend</button>
           {result && <section>
             <h2>Classification</h2>
             <p>Predicted class <strong>{classes[result.predictedClass]}</strong></p>
@@ -313,6 +341,8 @@ export function Analysis() {
       </div>
       {selection && result && explanation && <Explanation image={selection} value={explanation}
         classes={classes} locked={Boolean(processing)} onTarget={changeTarget} onMapError={mapFailed} />}
+      <Gallery classes={classes} revision={revision} locked={Boolean(processing || previewing || !limits)}
+        choice={galleryChoice} onChoose={chooseGallery} />
     </main>
   )
 }

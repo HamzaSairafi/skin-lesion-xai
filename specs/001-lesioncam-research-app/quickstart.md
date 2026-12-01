@@ -312,6 +312,55 @@ Remove-Item Env:LESIONCAM_EXPECT_DEVICE
 Live Flask and Edge verification covers the real analysis and explanation
 workflow. Controlled tests exercise explanation failures and empty maps.
 
+### Curated research gallery
+
+With the authorized ISIC 2017 archives and reproduction evidence staged, run
+the preparation command from the repository root before starting Flask.
+
+```powershell
+& .\.venv-cpu\Scripts\python.exe -m tools.prepare_gallery
+$env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
+```
+
+The manifest declares schema version 1 and six examples, two per MEL, SK and
+NV. Each entry has stable gallery and source IDs, rights and source references,
+ground truth, outer fold and near-duplicate cluster, the primary checkpoint's
+relationship, a relative path under `data/gallery/`, JPEG or PNG format,
+dimensions, byte count, SHA-256, and a selection rationale. The supplied
+entries also identify the original archive and member. The staging command
+checks the official acquisition record, archive digests, audited assignments,
+asset metadata and measured limits. Keep original JPEGs and local evidence out of
+Git. The ISIC challenge catalog provides CC0 for these 2017 archives. Use the
+registered originals for the local team demonstration and include the source
+credit. [ISIC Challenge catalog](https://challenge.isic-archive.com/data/#2017) · [CC0 deed](https://creativecommons.org/publicdomain/zero/1.0/)
+
+Select a gallery sample to preview it. **Analyze** uses the same upload and
+explanation flow as a local file. The dataset label stays separate from the
+model prediction. The active checkpoint determines held-out, training or
+validation membership through the verified outer and inner split assignments.
+Membership is unverified when the model or its provenance is unavailable.
+Missing or invalid gallery files show a gallery error with manual retry.
+Ordinary uploads and historical research remain available according to their
+own configuration.
+
+Run the real equivalence tests in both environments. Each comparison fetches
+the registered bytes through Flask and independently reads the original archive
+member. The test compares all three scores and pre-encoding float maps for all
+three targets under the frozen Gate P tolerances.
+
+```powershell
+New-Item -ItemType Directory -Force outputs/verification/gallery | Out-Null
+foreach ($device in @('cpu', 'cuda')) {
+    $env:LESIONCAM_EXPECT_DEVICE = $device
+    $env:LESIONCAM_GALLERY_ARTIFACT_REPORT = "outputs/verification/gallery/$device.json"
+    & ".\.venv-$device\Scripts\python.exe" -m pytest -q -s -m artifact backend/tests/test_gallery_artifact.py
+    if ($LASTEXITCODE -ne 0) { throw "Gallery equivalence failed on $device" }
+}
+Remove-Item Env:LESIONCAM_EXPECT_DEVICE, Env:LESIONCAM_GALLERY_ARTIFACT_REPORT
+```
+
+### Final acceptance
+
 Run final browser checks against the **built React application served by Flask** on loopback.
 Record the build revision, browser and version, machine, actual inference device, loaded
 checkpoint SHA-256, profile digest, modelId and SHA-256 of the loaded upload-policy file.

@@ -163,6 +163,7 @@ class ModelRuntime:
     metadata: dict
     cache_size: int
     evaluation_transform: object
+    reproduction_digest: str | None = None
     lock: LockType = field(default_factory=Lock, init=False, repr=False)
 
     @contextmanager
@@ -335,4 +336,5 @@ def load_service(manifest):
     metadata = {key: activation[key] for key in PUBLIC_FIELDS}
     metadata.update(architecture=cfg.arch, classes=list(cfg.classes), device=device.type)
     _, evaluation = data.make_transforms(cfg)
-    return ModelService(runtime=ModelRuntime(model, device, metadata, cfg.cache_size, evaluation))
+    return ModelService(runtime=ModelRuntime(model, device, metadata, cfg.cache_size, evaluation,
+                                             reproduction_digest=activation["reproductionManifest"]["sha256"]))

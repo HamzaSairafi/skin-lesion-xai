@@ -5,6 +5,7 @@ from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from .analysis import analysis_handler, explain_handler
+from .gallery import gallery
 from .images import PUBLIC_LIMITS, UploadRequest, load_upload_policy
 from .inference import explain_image, load_score_tolerance, load_service
 from .research import research
@@ -70,4 +71,5 @@ def create_app():
     app.add_url_rule("/api/explain", endpoint="explain", view_func=explain_handler(explain=explain_image),
                      methods=["POST"])
     app.register_blueprint(research)
+    app.register_blueprint(gallery)
     return app

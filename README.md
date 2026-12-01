@@ -76,7 +76,8 @@ the trusted reproduction record to verify checkpoints received from the team.
 The five-fold reproduction, reference parity and upload resource measurements are
 complete. Image classification, interactive Grad-CAM and the historical dashboard
 are available through the local Flask and Vite servers. Classification and
-Grad-CAM pass CPU and CUDA reference checks.
+Grad-CAM pass CPU and CUDA reference checks. The analysis page also supports
+six curated ISIC 2017 examples with verified provenance.
 
 #### Run analysis and research locally
 
@@ -88,6 +89,7 @@ Windows host reserves port 5000, so the live check used 5001.
 $env:LESIONCAM_PORT = '5001'
 $env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
 $env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
+$env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
 & .\.venv-cpu\Scripts\python.exe -m flask --app backend.app:create_app run --host 127.0.0.1 --port $env:LESIONCAM_PORT --no-reload --without-threads
 ```
 
@@ -119,8 +121,34 @@ classification remains visible.
 
 Model scores are not diagnostic probabilities. Grad-CAM shows positive
 attribution to the selected class score and cannot establish diagnostic
-correctness or clinical validity. The gallery and final Flask-hosted React
-verification are separate work.
+correctness or clinical validity. Final verification of the Flask-hosted React
+build is tracked in the implementation tasks.
+
+#### Stage and use the curated gallery
+
+After acquiring the authorized ISIC 2017 challenge archives through the existing
+reproduction workflow, stage the six registered original JPEGs with:
+
+```powershell
+& .\.venv-cpu\Scripts\python.exe -m tools.prepare_gallery
+```
+
+The command verifies the acquisition and archive digests, the audited splits,
+each image digest and the measured upload policy. It copies only the registered
+images into ignored `data/gallery/`. The tracked [gallery manifest](gallery/manifest.json)
+records the source, CC0 authorization, measured dimensions and selection rationale.
+Use the official challenge distribution and keep the photos in team-local demo
+storage. Credit ISIC 2017 when presenting the examples. [ISIC Challenge catalog](https://challenge.isic-archive.com/data/#2017) · [CC0 deed](https://creativecommons.org/publicdomain/zero/1.0/)
+
+Choose a sample to prepare its preview, then select **Analyze**. Its dataset
+label and the model's prediction are shown separately. Held-out test means the
+sample belongs to the active checkpoint's outer test fold. Training and
+validation use that checkpoint's inner split. Membership appears as unverified
+when the active model or its assignments cannot be verified. The six examples
+illustrate within-class variation and do not constitute a generalization study.
+If the gallery cannot be loaded, use **Retry gallery** or continue with a
+local upload. The [quickstart](specs/001-lesioncam-research-app/quickstart.md)
+includes gallery/upload parity commands.
 
 #### Activate and replace a local model
 
