@@ -126,25 +126,53 @@ epoch zero. A different reproduction identity requires a separate run directory.
 
 ### Activate a reproduced checkpoint
 
-For ordinary use, copy the validation-selected winner and its activation manifest to
-`outputs/models/run3-reproduced/`. For replacement verification, also copy a different
-reproduced fold's checkpoint with its own activation manifest to `outputs/models/replacement-check/`.
-Verify both received checkpoint hashes against their respective entries in the trusted
-five-candidate reproduction record. Each activation manifest points to its own relative
-`best.pt` and identifies the actual fold, epoch, validation score, profile, profile digest
-and modelId. Label the second artifact as the replacement-test candidate. Keep the original
-selection record intact throughout.
+After all five folds pass training verification, run these commands from the repository root
+using the verified CPU environment. For a different reproduction, supply its own work directory
+and verified training-source commit.
 
-If a winner does not yet exist, use the offline reproduction procedure in [research.md](research.md).
-Start from the Stage 1 notebook and package at the recorded revision with the research dependencies
-installed, map the saved Run 3 config to fresh reproduction/cache directories, perform the
-documented split comparison **before training**, run the five original folds and record the
-validation-only choice and digests. Verify the code revision actually imported by the notebook
-when attaching the code dataset. Preserve the five candidate records and share the selected
-pair plus the separate replacement pair for verification. Keep research runs separate from
-serving and from the historical outputs.
+```powershell
+$run = 'outputs/reproductions/run3-repro'
+$lesionPython = '.\.venv-cpu\Scripts\python.exe'
+& $lesionPython -m tools.reproduce_run3 select --work-dir $run --training-revision abf3748ee2ce0324b9413e88c657f6c59236a313
+& $lesionPython -m tools.reproduce_run3 stage-artifacts --work-dir $run --replacement-fold 0
+& $lesionPython -m tools.reproduce_run3 verify-artifacts --work-dir $run --replacement-fold 0
+```
 
-Use the planned configuration below. The limits file holds only the reviewer-approved positive
+`select` verifies the five checkpoint candidates and writes the validation-only result to
+`outputs/reproductions/run3-repro/manifest.json`. The training report is preserved as generated.
+For this reproduction, both training scripts in the checkout before selection changes and their
+blobs in `abf3748` matched the executed SHA-256 records byte for byte. The report recorded
+`119ea52` as HEAD at execution. The later commit captures the exact scripts used, and the
+selection manifest records this relationship.
+
+`stage-artifacts` copies the winner and the separate replacement checkpoint into
+`outputs/models/run3-reproduced/` and `outputs/models/replacement-check/`.
+`verify-artifacts` checks each original and staged checkpoint against the candidate digest,
+rechecks both activation manifests, and prints each artifact, profile and model identity.
+Each pair contains `manifest.json` and its relative `artifactPath`, `best.pt`. The activation
+manifest links to the reproduction record by relative path and SHA-256. If transferring to
+another authorized verification machine, preserve the relative layout with the trusted
+reproduction record and independently hash each received file. The selected artifact is the
+Fold 3 winner. Fold 0 uses the same validated profile and carries the `replacement-test` role.
+
+Manifest schema version 1 uses lowercase hexadecimal SHA-256. Compute `profileDigest` from the
+`profile` object as UTF-8 JSON with sorted keys, comma and colon separators without whitespace,
+Unicode characters kept as-is, no trailing newline and finite numbers only (Python
+`json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)`).
+Compute `modelId` with the same convention over
+`{"artifactDigest": "<checkpoint SHA-256>", "profileDigest": "<profile SHA-256>"}`.
+The profile includes the ordered classes, dropout, linear weight shape in output-by-input order,
+RGB conversion, both whole-image resize sizes and settings, tensor conversion, ImageNet
+normalization and the Grad-CAM target. The identity stays stable when a pair is moved.
+
+Set `LESIONCAM_MODEL_MANIFEST` to the primary manifest for ordinary demonstrations.
+When real model loading is available, follow T021 to test the replacement. Set the variable
+to `outputs/models/replacement-check/manifest.json`, restart, and confirm its fold, epoch, score,
+profile and modelId. Then set it back to the primary path, restart and verify the winner’s
+identity through `/api/model`. This batch verifies only the local artifacts.
+
+Use the remaining configuration below when the corresponding functionality is available.
+The limits file holds only the reviewer-approved positive
 integers maxBytes, maxWidth, maxHeight, maxPixels and maxBodyBytes. The gallery manifest maps
 authorized asset IDs to team-local image files. The repository's results/ paths are the default
 historical sources.
@@ -153,8 +181,6 @@ historical sources.
 $env:LESIONCAM_MODEL_MANIFEST = 'outputs/models/run3-reproduced/manifest.json'
 $env:LESIONCAM_UPLOAD_POLICY = 'outputs/config/upload-policy.json'
 $env:LESIONCAM_GALLERY_MANIFEST = 'gallery/manifest.json'
-Get-FileHash -Algorithm SHA256 outputs/models/run3-reproduced/best.pt
-Get-FileHash -Algorithm SHA256 outputs/models/replacement-check/best.pt
 Get-FileHash -Algorithm SHA256 $env:LESIONCAM_UPLOAD_POLICY
 & $lesionPython -m flask --app backend.app:create_app run --host 127.0.0.1 --port 5000 --no-reload --without-threads
 ```

@@ -415,7 +415,18 @@ def main():
     training.add_argument("--work-dir", type=Path, required=True)
     training.add_argument("--preflight-only", action="store_true")
     training.add_argument("--restart-incomplete", action="store_true")
+    selection = modes.add_parser("select", help="Verify all five folds and record validation-only selection")
+    selection.add_argument("--work-dir", type=Path, required=True)
+    selection.add_argument("--training-revision", required=True)
+    for name in ("stage-artifacts", "verify-artifacts"):
+        artifacts = modes.add_parser(name, help="Stage or verify the two local activation artifacts")
+        artifacts.add_argument("--work-dir", type=Path, required=True)
+        artifacts.add_argument("--replacement-fold", type=int, required=True)
     args = parser.parse_args()
+    if args.mode in {"select", "stage-artifacts", "verify-artifacts"}:
+        from tools.run3_artifacts import run_artifacts
+        run_artifacts(args)
+        return
     if args.mode == "train":
         from tools.run3_training import run_training
         run_training(args.work_dir.resolve(), args.preflight_only, args.restart_incomplete)

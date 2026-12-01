@@ -59,6 +59,55 @@ Pillow opens a restricted JPEG/PNG decoder lazily. Inspect content signature/for
 
 ## Reference fixtures and measurement decision
 
-**Gate P — open before implementing artifact-dependent inference behavior or accepting parity.** After reproduction, identify authorized unchanged fixture bytes by SHA-256, include non-square JPEG/PNG and class/target coverage. Derive reference tensors via the actual cache + CachedImages evaluation route, run the selected checkpoint in eval mode using the Stage 2 precision and GradCAM paths on identical bytes for all three targets. Retain fixture permissions, hashes, expected indices, raw maps, upsampled maps, scores, input tensors and environment outside upload storage. A controlled zero map supplements real fixtures. Use separate fixtures to validate the chosen tolerances.
+### Gate P — reference inference
 
-Measure repeats on CPU and available CUDA, with a fixed precision policy and recorded batch size, driver, device and library versions. Record max absolute per-score difference, absolute unit-sum residual, native and upsampled map max absolute differences and preprocessing equality. Measure reference variation within and between intended execution conditions; require exact class and target and zero-map agreement. Propose separate numerical tolerances from that evidence, verify on held-out fixtures, review and record before dependent implementation. Do not widen a tolerance to hide divergent preprocessing or targets. Record timed warm and cold inference separately with GPU synchronization, input size, device, run count and summary. No mandatory latency or timeout. Absent weights and authorized fixture bytes prevent reporting any of these measurements today.
+The offline probe verified the Fold 3, epoch 23 activation against the trusted reproduction
+manifest and restored the ResNet-50 weights in eval mode. Each set uses three distinct
+non-square held-out ISIC 2017 sources from singleton clusters, one per ground-truth class.
+For each class, rank by pixel area then image ID and take the smallest source for calibration
+and the middle of the remaining differently sized sources for verification. Both sets retain
+the original JPEG and a lossless PNG of the decoded RGB pixels for each source. The acquisition
+record supplies the ISIC challenge CC0 basis. These fixtures exercise both encodings, all three
+classes and different dimensions for every class. The selection used no model predictions.
+
+The probe reused the research cache function, CachedImages evaluation transform, GradCAM and
+native-resolution upsampler. Each device and set ran at batch size 1 in FP32 with autocast and
+TF32 disabled, four intra-op threads and one inter-op thread. The probe captured one
+process-cold run of the first fixture, then three warm runs for each of the six files. This
+repetition checks observed stability across repeated calls and device pairs on this machine.
+The controlled tests separately exercise an empty attribution map.
+
+Calibration froze each numerical limit at four times its observed maximum to allow for
+input-dependent FP32 operation order with this small fixture set. The independent verification
+measurements began after the limits were written. Exact tensor, predicted class and index,
+target order and empty status are separate conditions. Runtime evidence covers device and
+model initialization, preprocessing, classification, per-target CAM and spatial upsampling,
+and complete numerical inference. CUDA operations were synchronized for timing.
+
+**Disposition on 2026-12-01. Gate P passed for the standalone reference.** Both sets passed
+all five exact checks in all 103 same-device and cross-device pairs per set. The verification
+residuals satisfied the frozen calibration limits.
+
+| Maximum absolute residual | Calibration | Frozen limit | Independent verification |
+| --- | ---: | ---: | ---: |
+| Classification score | 1.728534698e-6 | 6.914138794e-6 | 3.188848495e-6 |
+| Score unit sum | 5.753827281e-8 | 2.301530913e-7 | 4.703179002e-8 |
+| Native-grid Grad-CAM | 2.512335777e-5 | 1.004934311e-4 | 1.144409180e-5 |
+| Full-resolution Grad-CAM | 2.492964268e-5 | 9.971857071e-5 | 1.144409180e-5 |
+
+The verification process-cold inference took 302 ms on CPU and 15,633 ms on CUDA for
+the first target. Warm medians across 18 runs per device were 270 ms and 213 ms. The
+first CUDA classification forward took about 15 seconds on both sets. Model loading took
+213 ms on CPU and 267 ms on CUDA on verification. The warm MEL CAM medians were 64.09 ms
+on CPU and 14.05 ms on CUDA. Upsampling the MEL map took a warm median of 31.91 ms on CPU
+and 2.58 ms on CUDA. Evidence separates checkpoint and device setup from inference.
+Measured preprocessing includes fixture digest verification and the research cache dHash.
+
+This resolves the reference-data prerequisite for implementation. Application inference must
+still be compared against these captures under the same precision policy.
+
+See the [reproduction commands](../../tools/probes/README.md#reproduce-gate-p-evidence).
+The ignored evidence under `outputs/evidence/parity/` includes the fixture registry,
+per-device capture indexes and lossless arrays, pairwise comparison reports, frozen limits
+and final disposition. Timings are for the standalone probe, with no latency or timeout
+acceptance target.
