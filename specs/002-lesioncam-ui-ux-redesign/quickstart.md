@@ -31,7 +31,7 @@ Check the primary checkpoint and activation manifest, their trusted reproduction
 
 ## Build and run
 
-After the redesign is implemented, use the resolved frontend lock. A clean install with npm.cmd --prefix frontend ci is appropriate in the implementation verification environment when confirming lock reproducibility. If the proposed axe-core development dependency is approved, verify it in that clean install and verify that the build does not import it. A working install is sufficient for the walkthrough.
+After the redesign is implemented, use the resolved frontend lock. A clean install with npm.cmd --prefix frontend ci is appropriate in the implementation verification environment when confirming lock reproducibility. The technical plan and exact development-only `axe-core@4.13.0` are approved. T003 still requires a clean npm install, an isolated Edge smoke test and verification of production-bundle exclusion. Repeat the bundle check on the integrated build in T020. A working install is sufficient for the walkthrough.
 
 ```powershell
 npm.cmd --prefix frontend run build
@@ -61,19 +61,67 @@ Use the authorized, hashed JPEG and PNG fixture pair, orientation-tagged non-squ
 
 Use an isolated browser profile and block external requests for the tested pages through a local interception harness or a non-loopback proxy block with loopback bypass. Record the configuration, observed request URLs, allowed local origins and blocked external requests. Load both pages directly and complete a real analysis, target change and research inspection while isolation is active. Use only local assets. The baseline Edge probes provide a precedent for local inspection and clean shutdown.
 
-If approved, run the local axe-core script in Edge after rendering each representative UI state. The implementation may place a small browser harness at frontend/tests/browser/accessibility.mjs. Record the finalized invocation during implementation. Check idle, preview, processing, result, unavailable and partial-failure states, comparison selectors, and expanded/collapsed disclosures. Use valid rendered states and a controlled test harness for states that cannot reliably be reached with the live model.
+After T003 verification, use the local axe-core script in Edge after rendering each representative UI state. Use the development-only browser harness at `frontend/tests/browser/accessibility.mjs` when T012 is complete. Record the finalized invocation during implementation. Check idle, preview, processing, result, unavailable and partial-failure states, comparison selectors, and expanded/collapsed disclosures. Use valid rendered states and a controlled test harness for states that cannot reliably be reached with the live model.
 
 Under manual testing, record Edge and screen-reader versions, for example Windows Narrator, the spoken labels and state changes, focus order and visibility, interaction outcomes, contrast measurements and target dimensions. Use Tab and Shift+Tab, Enter or Space to activate controls, and the appropriate arrow keys for the chosen selector and opacity controls. Verify that visible focus remains unobscured, status is announced without losing context, and color is never the only cue. Check 320 CSS px reflow, including an equivalent zoom setting, and document any WCAG exceptions for inherently two-dimensional data. Automated and manual checks together provide targeted evidence against [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+### Accessibility findings and final evidence
+
+Review all applicable automated violations and manually disposition incomplete audit results. Record the rule, affected journey, observed outcome, and rationale for any applicable WCAG exception. Fix defects affecting approved requirements, rebuild, and rerun the affected automated, keyboard and actual screen-reader checks. Record the exact source revision and build identity for each result, and revalidate other affected evidence. Use superseded-build results for an affected criterion only when explicit evidence demonstrates equivalence for the check. A required unresolved defect or missing evidence leaves the task and criterion incomplete. Keep the claim limited to the targeted verification performed.
+
+### Structured visual review
+
+Review both pages at **1440 × 900**, **768 × 1024** and **390 × 844** CSS pixels in Edge. At each size open both routes directly, follow both top-bar links, and check branding and the visual and programmatic current-page state. Inspect typography hierarchy, spacing and alignment, surface consistency, primary actions, file input and preview, predicted class and ordered scores, active model information, explanation comparison and controls, gallery provenance, research summaries and charts, and progressive disclosure. Inspect representative loading, empty, failure and unavailable states, using controlled non-private states where necessary. Look for clipping, inaccessible or overlapping controls, and unintended page-wide overflow. Also check reflow and breakpoint-adjacent layouts as part of T022.
+
+Capture applicable screenshots at these checkpoints and make them available for project-leader review.
+
+| Checkpoint | Screenshot subjects |
+|---|---|
+| T006 Shared foundation | Both routes, shared top bar, current-page treatment and focus destination |
+| T009 Analysis | Empty input, preview, classification and model information, processing and recoverable failure |
+| T011 Grad-CAM | Wide comparison, narrow selector, target and opacity controls, empty and failed states |
+| T015 Gallery | Grouped examples and provenance, selection preview and unavailable state |
+| T018 Research | Overview and visible unfavorable findings, charts, expanded detail tables and a partial-source failure |
+| T022/T024 Integrated | Both routes at all three representative sizes, responsive comparison, gallery and research states, including the verified offline workflow |
+
+Use authorized fixtures or controlled non-private data exclusively. Write screenshots to ignored `outputs/verification/ui-redesign/screenshots/`. Label each capture with route, viewport, state, source revision, build identity and actual or controlled data provenance. This is qualitative design review against the approved requirements.
+
+### Navigation lifecycle verification
+
+First exercise controlled React unmount and remount for delayed Analyze, Explain and Research replies. Observe request-controller abortion, generation invalidation, rejection of resumed work and page-owned cleanup. Check URL revocation and bitmap closure in the image journeys, including an outstanding decode when applicable.
+
+Separately exercise the following in the compiled app in Edge using the **actual top-bar links**. Use controlled response delays where needed and release delayed responses after leaving the page.
+
+| In-flight operation | Navigate away | Verify on return |
+|---|---|---|
+| Analyze | Follow Research from Analysis | Analysis has fresh selection and result state |
+| Explain | Follow Research from Analysis during a target request | No old classification, target or map reappears |
+| Research | Follow Analysis from Research while data is loading | Fresh Research request state; an obsolete response cannot populate it |
+
+For each operation record observable client cancellation, invalidated pending generations, no destination update from late work and release of obsolete application-owned resources. Exercise the return link and browser Back and Forward, recording whether Edge restored a cached document. When restoration applies, verify fresh page state and no obsolete scientific results. Where restoration is unavailable, record that outcome and verify the browser lifecycle handling independently in controlled tests. Distinguish client cancellation from server execution. A canceled browser request alone provides no evidence that model computation stopped.
+
+### SC-002 rendered-response matrix
+
+T024 uses the verified Fold 3 model and the existing Gate P registry at `outputs/evidence/parity/fixtures.json`. Include all 12 applicable entries from the calibration and verification sets. Verify the registry and authorized fixture hashes against the existing evidence. Use the matrix to compare the built UI with the **corresponding live API responses**, and record one case per fixture in `outputs/verification/ui-redesign/rendered-responses.json`.
+
+| Field | Required comparison per fixture |
+|---|---|
+| Fixture and model | Record authorized fixture ID and active model identity. Check the displayed model metadata against the active response and verify Analyze and Explain response identities against the current fixture and model |
+| Classification | Record API and displayed prediction and all three API and displayed scores in MEL, SK, NV order. Compare at the established display precision or better |
+| Explanations | Check the initial predicted-class target, then deliberately request MEL, SK and NV, including returning to the predicted class as needed. For each, record requested, response and displayed target, matching model/image identity, and ready, empty or failure state. Check that an old map cannot appear as the new target and that a valid empty state has no highlights |
+| Geometry and display-only controls | Record native image and map geometry when a map is available. Check the orientation-tagged non-square landmark alignment case and verify view and opacity changes send zero inference requests and leave scores, target and attribution unchanged |
+
+Log identity comparison outcomes without retaining transient upload identifiers or raw response payloads. A controlled empty or failure state supplements the live matrix where needed. Retain the six gallery/upload comparisons and the existing CPU/CUDA artifact suites. Those suites continue to own scientific numerical parity and the frozen tolerances.
 
 | Criterion | Evidence to capture |
 |---|---|
 | SC-001 | Browse and drop yield previews, and replace/remove clear obsolete results. Record zero inference before Analyze, one deliberate submission, and a verified result or localized error |
-| SC-002 | Match displayed prediction, model and ordered scores to the real responses. Exercise initial and all three requested CAM targets, non-square EXIF alignment, and empty maps. Count zero inference calls on view or opacity changes and compare unchanged attribution and classification |
+| SC-002 | Complete the rendered-response matrix for every authorized registry fixture, with initial and all three requested CAM targets, matching identities, non-square EXIF alignment and empty attribution evidence. Record that view and opacity changes leave responses and values unchanged and trigger zero inference requests |
 | SC-003 | Identify all six unchanged gallery entries and their provenance. Verify that the MEL label and NV prediction for ISIC_0000004 remain independently visible with Fold 3 |
 | SC-004 | With all disclosures collapsed, record visible limits, key visualizations, both unfavorable findings, 0.8911 macro AUC and 73.73% balanced accuracy. Open details by keyboard, verify accessible state, and compare each family and source reference with the historical files |
-| SC-005 | Verify both direct routes and top navigation at 1440×900, 768×1024 and 390×844 CSS px, with no page-wide horizontal overflow. Check the wide triptych and the narrow selector, keyboard target control and opacity availability. Verify the one light theme under a system dark preference |
+| SC-005 | Use the structured visual review and screenshots for both direct routes and both top-bar destinations at each representative viewport, with active-page semantics and no page-wide horizontal overflow. Check the wide triptych. At 390 × 844, select each labeled view by keyboard, check its selected state, change the target and adjust opacity on an available overlay. With a system dark preference, verify both pages retain one light theme, offer no theme switch and use no clinical safety or danger cues |
 | SC-006 | Record the Edge scan, manual keyboard and screen-reader evidence, contrast, non-color cues, target sizes and 320 CSS px reflow. Record applicable exceptions or failures and the targeted verification scope |
-| SC-007 | Walk through invalid and over-limit input, processing locks, stale identities, unavailable dependencies, failures, retries and empty attribution. Navigate away during analysis, explanation and research work. Verify abort or invalidation, resource release and no stale result |
+| SC-007 | Walk through invalid and over-limit input, processing locks, stale identities, unavailable dependencies, failures, retries and empty attribution. Run controlled unmount and actual Edge document navigation during Analyze, Explain and Research. Verify client cancellation, generation invalidation, resource release, late-result rejection and fresh state on return, including Back/Forward |
 | SC-008 | Record the compiled offline session, local asset requests, both pages, real analysis, target change and research inspection |
 | SC-009 | Record both device regressions and added frontend behavioral and accessibility coverage. Include actual numerical residuals, gallery equivalence, replacement and restoration, policy identity and cleanup. Recheck the representative maximum-size path in the compiled UI on Edge and compare resource headroom with the existing Gate U evidence |
 

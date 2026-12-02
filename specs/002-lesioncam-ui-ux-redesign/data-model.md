@@ -37,6 +37,6 @@ The redesign keeps page-local state. The [baseline data model](../001-lesioncam-
 | Choose or retry an explanation target | Update only explanation processing and its outcome. Retain the verified classification. Retry the current failed target. An identity conflict uses existing model refresh behavior and requires fresh analysis |
 | Choose a view or change opacity | Update presentation state only. No application API call, target mutation, scientific data changes or creation of another map URL |
 | Read, disclose or retry research | Read the independent validated outcomes. Disclosure reveals detail only. Retry repeats the existing research fetch. Prior verified values retained on a fetch failure are labeled as previously loaded |
-| Navigate away | Abort page-owned requests, invalidate pending results and release owned URLs/bitmaps. Late completions may release their own transient resources but may not change the destination or a fresh visit |
+| Navigate away | On React unmount and native document departure, abort page-owned client requests, invalidate pending generations and release owned URLs/bitmaps. Late completions may release their own transient resources but cannot update the destination or a new visit. On Back/Forward restoration, discard obsolete interaction state and begin a fresh visit where needed |
 
 Configuration, measurements, artifacts, results, scores, attribution values and user uploads remain bounded by the established verified runtime and privacy policy. No new persistent entity or wire field is required.

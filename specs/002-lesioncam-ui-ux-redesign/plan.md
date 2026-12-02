@@ -29,7 +29,7 @@ Evidence for the choices is in [research.md](research.md). The [existing OpenAPI
 
 | Principle | Before research | After design and required verification |
 | --- | --- | --- |
-| I. Simplicity | Pass. Same pages and runtime | Pass. Use native controls and a small set of shared styles. The sole proposed dependency supports automated browser accessibility checks |
+| I. Simplicity | Pass. Same pages and runtime | Pass. Use native controls and a small set of shared styles. The sole approved development-only dependency supports automated browser accessibility checks |
 | II. Research integrity | Pass. Historical files and model baseline protected | Pass. Keep historical metrics and unfavorable findings visible. Recheck source values and distinguish the reproduced checkpoint from historical Run 3 |
 | III. Existing code preservation | Pass. Reuse application workflow and chart source | Pass. Keep response validators, byte preparation, request guards and state owners. Extend current tests where presentation or interaction changes |
 | IV. Separation of concerns | Pass. Frontend presentation feature | Pass. React consumes the existing public API. Flask, inference and scientific code remain unchanged. Any backend dependency identified later requires a documented reason and approval before implementation |
@@ -64,8 +64,8 @@ Planning compliance is satisfied. Actual implementation, artifact, browser and a
 | `frontend/src/Gallery.jsx` | Refactor gallery layout and statuses. Preserve list fetch, authorized metadata, selection callback and stale-response checks |
 | `frontend/src/ResearchDashboard.jsx`, `frontend/src/research.css` | Keep fetch, validator and independent section outcomes. Reorganize rendering using native disclosures, existing tables and curves. Extract local presentational chart components only where a repeated layout warrants it |
 | `frontend/src/api.js`, `frontend/src/preview.js` | Retain API wrapper, validated bytes and orientation behavior |
-| `frontend/tests/`, `backend/tests/` | Extend existing frontend behavior assertions and keep backend tests. Add a development-only Edge audit harness at `frontend/tests/browser/accessibility.mjs` if the proposed dependency is approved |
-| `frontend/package.json`, `frontend/package-lock.json` | Only the approved dev-only axe-core integration may require dependency updates. Preserve Vite and startup configuration |
+| `frontend/tests/`, `backend/tests/` | Extend existing frontend behavior assertions and keep backend tests. Add a development-only Edge audit harness at `frontend/tests/browser/accessibility.mjs` with the approved development-only dependency after its installation and smoke checks |
+| `frontend/package.json`, `frontend/package-lock.json` | Limit dependency changes to the approved dev-only axe-core integration. Preserve Vite and startup configuration |
 | `backend/`, `lesioncam/`, `notebooks/`, `kaggle/`, `results/`, `gallery/manifest.json` | Preserve verified backend and research behavior, source data and sample provenance |
 
 **Structure decision** Keep page owners and plain props. Native buttons, range inputs, radio controls and details elements use shared CSS. Use a small reusable status presentation only where Analysis and Research share a real pattern. Avoid a global store, router, mandatory hook extraction or generic layout framework.
@@ -152,7 +152,7 @@ Use native keyboard-operable disclosures and meaningful summary labels. With all
 
 - **Identity and validation.** Preserve the original decoded raster vs uploaded byte distinction. Hash original image bytes, retain ordered normalized scores and exact model/image/target checks, and preserve structured errors. Keep browser validation and server enforcement at their current boundaries.
 - **Independent state.** Keep verified classification during target changes and explanation retry. Previous maps never appear for a new target. Switching views and opacity changes presentation state only. For independently unavailable assets or research sections, keep valid sibling results and the existing recovery.
-- **Lifecycle and privacy.** Maintain the existing request controller and generation guards across replacement, removal and navigation. Invalidate old work before resetting visible state, abort outgoing page requests, close decoded bitmaps and revoke only obsolete object URLs. Do not queue requests or persist upload bytes, IDs, history or maps. Feedback and audit logs must avoid private paths and submitted data.
+- **Lifecycle and privacy.** Maintain the existing request controller and generation guards across replacement, removal and navigation. Invalidate old work before resetting visible state, abort outgoing page requests, close decoded bitmaps and revoke only obsolete object URLs. Retain native document links and page ownership. Verify controlled React unmount separately from real Edge document departure and Back/Forward restoration. Apply minimal browser lifecycle handling if needed to abort outgoing client requests, invalidate generations and prevent obsolete results from being restored. Client cancellation alone provides no evidence of server inference interruption. Do not queue requests or persist upload bytes, IDs, history or maps. Feedback and audit logs must avoid private paths and submitted data.
 - **Protected baseline.** Preserve existing backend and public contract, the selected checkpoint and verified replacement, image preprocessing, Grad-CAM algorithm and rendering bytes, measured upload-policy digest, frozen tolerance digest, curated manifest, and original research and verification records. Use a new ignored evidence destination for future redesign verification. Record source revisions, environment, fixture/model/policy/tolerance digests and actual test outcomes.
 
 ## Testing and Acceptance
@@ -176,7 +176,7 @@ The full [validation guide](quickstart.md) maps the walkthrough to SC-001–SC-0
 7. Verify responsive and accessibility details on both pages, including dark OS preference, disclosures, notices and focus during transitions.
 8. Run the full controlled, real-artifact and offline visual acceptance. Update the manual walkthrough using actual results and leave the selected Fold 3 configuration active.
 
-Each increment can be reviewed with controlled cases before integrated verification. Use the task dependency graph once implementation is authorized.
+Review each increment with controlled cases and the applicable visual checkpoint before integrated verification. The task list defines executable review boundaries and its After graph governs actual scheduling once implementation is authorized.
 
 ## Risks and Decisions for Review
 
