@@ -277,7 +277,19 @@ export async function runAudit({
     await send('Emulation.setDeviceMetricsOverride', { ...metrics, deviceScaleFactor: 1, mobile: false })
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] })
     phase = 'prepare-rendered-state'
-    const pageTools = { send, evaluate, waitFor: (check, timeout) => waitFor(check, signal, timeout) }
+    const scan = async () => {
+      if (await evaluate('window.axe?.version ?? null') !== metadata.version) {
+        await evaluate(axe + '\n;void 0')
+      }
+      const result = await evaluate('(' + scanPage.toString() + ')(' + JSON.stringify(tags) + ')')
+      if (result.axeVersion !== metadata.version || result.activeRuleIds.length === 0) {
+        throw new Error('Audit result identity mismatch.')
+      }
+      return result
+    }
+    const pageTools = {
+      send, evaluate, scan, waitFor: (check, timeout) => waitFor(check, signal, timeout),
+    }
     if (beforeNavigate) await beforeNavigate(pageTools)
     const navigation = await send('Page.navigate', { url: origin + route })
     if (navigation.errorText) throw new Error('Compiled Flask route navigation failed.')
@@ -296,11 +308,10 @@ export async function runAudit({
       await waitFor(() => evaluate('!!document.querySelector(' + selector + ') && !document.querySelector("main [role=status]")'), signal)
     }
     phase = 'execute-and-project-axe-results'
-    await evaluate(axe + '\n;void 0')
-    const result = await evaluate('(' + scanPage.toString() + ')(' + JSON.stringify(tags) + ')')
-    if (result.axeVersion !== metadata.version || result.route !== route ||
+    const result = await scan()
+    if (result.route !== route ||
         result.viewport.width !== metrics.width || result.viewport.height !== metrics.height ||
-        result.scheme !== scheme || result.activeRuleIds.length === 0) {
+        result.scheme !== scheme) {
       throw new Error('Audit result identity mismatch.')
     }
     Object.assign(report, result)

@@ -65,7 +65,21 @@ test('renders historical results, references and limitations after loading', asy
   expect(table('Faithfulness AUC by class').getAllByText('0.2100')).toHaveLength(3)
   expect(screen.getByText(/lower deletion AUC and higher insertion AUC/i)).toBeTruthy()
   expect(screen.getByText(/SK deletion AUC is worse than random ordering/i)).toBeTruthy()
-  expect(screen.getAllByRole('img', { name: /curves for/i })).toHaveLength(3)
+  const charts = screen.getAllByRole('img', { name: /curves for/i })
+  expect(charts).toHaveLength(3)
+  expect(screen.getAllByRole('img', {
+    name: /curves for/i,
+    description: /fraction of pixels perturbed.*mean target score.*random ordering/i,
+  })).toHaveLength(3)
+  for (const chart of charts) {
+    const lines = [...chart.querySelectorAll('polyline')]
+    expect(lines.map(line => line.getAttribute('data-series'))).toEqual([
+      'deletion', 'deletion_random', 'insertion', 'insertion_random',
+    ])
+    expect(lines.every(line => !line.hasAttribute('aria-label'))).toBe(true)
+    expect(lines.every(line => line.getAttribute('points').startsWith('54,'))).toBe(true)
+    expect(lines.every(line => line.getAttribute('points').split(' ')[1].startsWith('334,'))).toBe(true)
+  }
   expect(screen.getAllByText('Random deletion').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Random insertion').length).toBeGreaterThan(0)
   openDetails('Randomization results by class and stage')

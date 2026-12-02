@@ -8,6 +8,10 @@ export function Shell({ pathname = window.location.pathname }) {
   const [pageActive, setPageActive] = useState(true)
 
   useEffect(() => {
+    document.title = research ? 'Research results | LesionCAM' : 'Image analysis | LesionCAM'
+  }, [research])
+
+  useEffect(() => {
     // A document can be frozen for Back/Forward before React normally renders again.
     // Unmount synchronously to let each page release the resources it owns.
     const leave = () => flushSync(() => setPageActive(false))

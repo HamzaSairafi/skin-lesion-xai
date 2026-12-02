@@ -204,10 +204,14 @@ function Faithfulness({ rows }) {
 }
 
 function CurveChart({ classId, rows }) {
+  const description = `curve-description-${classId}`
   return (
     <figure>
       <figcaption>{classes[classId]}</figcaption>
-      <svg viewBox="0 0 360 228" role="img" aria-label={`Curves for ${classes[classId]}`}>
+      <svg viewBox="0 0 360 228" role="img" aria-label={`Curves for ${classes[classId]}`} aria-describedby={description}>
+        <desc id={description}>Fraction of pixels perturbed versus mean target score.
+          Grad-CAM deletion and insertion are compared with random ordering.
+          Exact values are in Faithfulness curve data by class.</desc>
         {[0, 0.5, 1].map((tick) => (
           <g key={tick}>
             <line className="curve-grid" x1="54" x2="334" y1={182 - tick * 160} y2={182 - tick * 160} />
@@ -218,8 +222,8 @@ function CurveChart({ classId, rows }) {
         <path className="curve-axis" d="M54 22V182H334" />
         <text x="194" y="221" textAnchor="middle">Fraction of pixels perturbed</text>
         <text x="14" y="102" textAnchor="middle" transform="rotate(-90 14 102)">Mean target score</text>
-        {Object.entries(curveStyles).map(([curve, [label, color, dash]]) => (
-          <polyline key={curve} aria-label={label} fill="none" stroke={color} strokeWidth="2"
+        {Object.entries(curveStyles).map(([curve, [, color, dash]]) => (
+          <polyline key={curve} data-series={curve} fill="none" stroke={color} strokeWidth="2"
             strokeDasharray={dash}
             points={rows.filter((row) => row.curve === curve)
               .map(({ fraction, p }) => `${54 + fraction * 280},${182 - p * 160}`).join(' ')}

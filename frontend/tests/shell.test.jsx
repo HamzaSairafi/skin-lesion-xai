@@ -9,6 +9,7 @@ test.each([['/', 'Image analysis'], ['/research', 'Historical Run 3 results']])(
   (pathname, title) => {
     render(<Shell pathname={pathname} />)
     expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+    expect(document.title).toBe(pathname === '/' ? 'Image analysis | LesionCAM' : 'Research results | LesionCAM')
     expect(screen.getByRole('link', { name: 'Research' }).getAttribute('href')).toBe('/research')
   },
 )
