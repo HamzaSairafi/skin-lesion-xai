@@ -1,7 +1,11 @@
 # Implementation Plan: LesionCAM UI/UX Redesign
 
 **Branch** `002-lesioncam-ui-ux-redesign` · **Planning date** 2026-12-02 · **Spec** [approved specification](spec.md)  
-**Status** Proposed for project-leader review. Team specification approval was recorded on 2026-12-01. The [requirements-quality checklist](checklists/requirements.md) passes 16 of 16 checks.
+**Status** Approved by the project leader on 2026-12-02. Team specification approval was recorded on 2026-12-01. The [requirements-quality checklist](checklists/requirements.md) passes 16 of 16 checks.
+
+## Technical Plan Approval
+
+On 2026-12-02, the project leader approved the technical plan reviewed at commit `a0803bba611269a5453b9340253dbb84ea22d5d7`. Approval covers React with JavaScript and Vite, centralized plain CSS design tokens, native accessible controls, existing SVG scientific charts, unchanged Flask and public API, and existing page-local state ownership. The sole approved dependency addition is development-only `axe-core@4.13.0`, subject to clean npm installation and an isolated Microsoft Edge smoke check. Production dependencies remain unchanged. This approval authorizes task generation. Implementation is a separate stage.
 
 ## Summary
 
@@ -13,7 +17,7 @@ Modernize the two existing pages with shared light-theme CSS tokens and a small 
 | --- | --- |
 | Application | React 19.3.1 and React DOM 19.3.1, JavaScript and JSX, Vite 8.4.0, official React plugin 6.3.0, Node 24.22.3 and npm 11.19.1 from the verified local setup |
 | Styling and visuals | Centralized plain CSS, system fonts, native controls and existing SVG chart approach. No new production dependency |
-| Verification | Vitest 4.1.12, Testing Library React 16.3.3 and jsdom 27.4.0. Propose pinned axe-core 4.13.0 for development-only Edge scans, subject to plan approval and a clean-install/browser smoke check during implementation. Keep existing pytest and real CPU/CUDA suites |
+| Verification | Vitest 4.1.12, Testing Library React 16.3.3 and jsdom 27.4.0. Use approved axe-core 4.13.0 for development-only Edge scans, subject to a clean-install/browser smoke check during implementation. Keep existing pytest and real CPU/CUDA suites |
 | Runtime | Two English-language pages, `/` and `/research`, served with built assets by the existing loopback Flask launcher. The current Vite proxy is available for development |
 | State and storage | Page-local React state and current image resources in memory. Historical inputs and model artifacts retain their existing local read-only roles |
 | Performance | Use existing measured limits and one active inference request. Record bundle sizes, requests and resource behavior against baseline, with no new latency or bundle quota. Presentation changes add zero inference requests |
@@ -172,11 +176,11 @@ The full [validation guide](quickstart.md) maps the walkthrough to SC-001–SC-0
 7. Verify responsive and accessibility details on both pages, including dark OS preference, disclosures, notices and focus during transitions.
 8. Run the full controlled, real-artifact and offline visual acceptance. Update the manual walkthrough using actual results and leave the selected Fold 3 configuration active.
 
-Each increment can be reviewed with controlled cases before integrated verification. Do not start later phases until the plan is approved.
+Each increment can be reviewed with controlled cases before integrated verification. Use the task dependency graph once implementation is authorized.
 
 ## Risks and Decisions for Review
 
 - **Image allocations and alignment.** Hidden figures must not introduce additional source or map downloads, new bitmaps or durable buffers. Measure maximum-size analysis with the built app and compare the established Gate U reserves. Verify landmarks at narrow and wide widths.
 - **Accessible hidden state.** Confirm focus stays usable through CSS breakpoints, blocked input, resize, selector changes and collapsible content. Browser layout and speech checks are required alongside the test DOM.
 - **Research fidelity.** Preserve native numeric formatting and the independent AUC/curve outcomes. Check visible findings with disclosures collapsed and compare revealed rows to committed sources.
-- **Tool approval and environment.** Confirm the dev-only accessibility package during plan review, then validate lockfile resolution and local Edge execution before making a browser audit result an acceptance gate. Record the manual screen reader and its version on the demo host. No unresolved product choice blocks this plan.
+- **Tool approval and environment.** Validate lockfile resolution and local Edge execution before using the approved dev-only package for browser acceptance evidence. Record the manual screen reader and its version on the demo host. No unresolved product choice blocks this plan.
