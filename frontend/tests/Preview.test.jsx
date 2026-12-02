@@ -77,3 +77,35 @@ test('decoder failure revokes the current URL and leaves selection available', a
   expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
   expect(input.disabled).toBe(false)
 })
+
+test.each(['browse', 'drop'])('%s uses the same raw-raster preview and validation limits', async method => {
+  const requests = backend()
+  render(<Analysis />)
+  const input = screen.getByLabelText('Dermoscopic image')
+  await waitFor(() => expect(input.disabled).toBe(false))
+  const choose = image => method === 'browse'
+    ? fireEvent.change(input, { target: { files: [image] } })
+    : fireEvent.drop(screen.getByRole('region', { name: 'Select an image' }), { dataTransfer: { files: [image] } })
+
+  const raw = png(8, 6, [['eXIf', tiff(8)]])
+  const original = file(raw)
+  choose(original)
+  const preview = await screen.findByRole('img', { name: 'Selected image preview' })
+  expect([preview.width, preview.height]).toEqual([8, 6])
+  const [[displayBlob]] = URL.createObjectURL.mock.calls
+  expect(new Uint8Array(await displayBlob.arrayBuffer())).toEqual(png())
+  expect(new Uint8Array(await original.arrayBuffer())).toEqual(raw)
+
+  for (const [image, reason] of [
+    [file(png(9, 4)), /width limit/i],
+    [file(png().slice(0, -6)), /incomplete/i],
+    [file(Uint8Array.from([0, 1, 2, 3])), /JPEG or PNG/i],
+    [file(new Uint8Array(LIMITS.maxBytes + 1)), /byte limit/i],
+  ]) {
+    choose(image)
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(reason))
+    expect(screen.queryByRole('img', { name: 'Selected image preview' })).toBeNull()
+    expect(URL.createObjectURL).toHaveBeenCalledOnce()
+  }
+  expect(requests.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false)
+})

@@ -73,11 +73,18 @@ export function Analysis() {
   const [previewing, setPreviewing] = useState(false)
   const [galleryChoice, setGalleryChoice] = useState(null)
   const [processing, setProcessing] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const generation = useRef(0)
   const objectUrl = useRef(null)
   const mapUrl = useRef(null)
   const submission = useRef(null)
   const galleryRequest = useRef(null)
+  const preparing = useRef(false)
+  const input = useRef(null)
+  const browseButton = useRef(null)
+
+  const isBusy = () => Boolean(preparing.current || galleryRequest.current || submission.current)
+  const canUseSelection = () => selection && selection.url === objectUrl.current && !isBusy()
 
   function releasePreview() {
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current)
@@ -125,21 +132,61 @@ export function Analysis() {
     releaseMap()
   }, [])
 
-  function selectImage(event) {
-    if (submission.current || galleryRequest.current || !connection.limits) return
-    const file = event.target.files[0]
-    event.target.value = ''
-    setGalleryChoice(null)
-    return select(() => file, null)
-  }
-
-  async function select(getFile, example) {
-    const current = ++generation.current
+  function resetSelection() {
+    generation.current += 1
     releasePreview()
     clearMap()
     setSelection(null)
     setResult(null)
     setError(null)
+  }
+
+  function chooseFile(files) {
+    if (isBusy() || !connection.limits || !files?.length) return
+    if (files.length !== 1) {
+      setError({ message: 'Choose one image at a time. Drop a single JPEG or PNG, or use the file picker.' })
+      return
+    }
+    setGalleryChoice(null)
+    return select(() => files[0], null)
+  }
+
+  function selectImage(event) {
+    const files = [...event.currentTarget.files]
+    event.currentTarget.value = ''
+    return chooseFile(files)
+  }
+
+  function browse() {
+    if (!isBusy() && connection.limits) input.current?.click()
+  }
+
+  function dropImage(event) {
+    if (!event.dataTransfer.files?.length && !event.dataTransfer.types?.includes('Files')) return
+    event.preventDefault()
+    setDragging(false)
+    return chooseFile(event.dataTransfer.files)
+  }
+
+  function dragOver(event) {
+    if (!event.dataTransfer.types?.includes('Files')) return
+    event.preventDefault()
+    const available = !isBusy() && Boolean(connection.limits)
+    event.dataTransfer.dropEffect = available ? 'copy' : 'none'
+    setDragging(available)
+  }
+
+  function removeImage() {
+    if (!canUseSelection()) return
+    resetSelection()
+    setGalleryChoice(null)
+    browseButton.current?.focus()
+  }
+
+  async function select(getFile, example) {
+    preparing.current = true
+    resetSelection()
+    const current = generation.current
     setPreviewing(true)
     try {
       const file = await getFile()
@@ -154,12 +201,13 @@ export function Analysis() {
         else setError({ message: error.message })
       }
     } finally {
+      preparing.current = false
       if (generation.current === current) setPreviewing(false)
     }
   }
 
   async function chooseGallery(example) {
-    if (submission.current || galleryRequest.current || previewing || !connection.limits) return
+    if (isBusy() || !connection.limits) return
     const controller = new AbortController()
     galleryRequest.current = controller
     setGalleryChoice({ example, loading: true })
@@ -234,7 +282,7 @@ export function Analysis() {
   }
 
   function analyze() {
-    if (!selection || !connection.model || !connection.limits || submission.current || galleryRequest.current) return
+    if (!canUseSelection() || !connection.model || !connection.limits) return
     clearMap()
     setResult(null)
     return submit('analysis', async (signal, active) => {
@@ -252,7 +300,7 @@ export function Analysis() {
   }
 
   function changeTarget(target, retry = false) {
-    if (!selection || !result || submission.current || (!retry && target === explanation.target)) return
+    if (!canUseSelection() || !result || (!retry && target === explanation.target)) return
     releaseMap()
     setExplanation({ status: 'loading', target })
     return submit('explanation', async (signal, active) => {
@@ -271,23 +319,20 @@ export function Analysis() {
   }
 
   function reconnect() {
-    if (submission.current || galleryRequest.current) return
-    generation.current += 1
-    releasePreview()
-    clearMap()
-    setSelection(null)
-    setResult(null)
-    setError(null)
-    setPreviewing(false)
+    if (isBusy() || connection.checking) return
+    resetSelection()
     setGalleryChoice(null)
     setConnection({ checking: true })
     refresh(value => value + 1)
   }
 
   const { limits, model } = connection
-  const disabled = !selection || processing || !limits || !model
+  const busy = Boolean(processing || previewing || galleryChoice?.loading)
+  const selectionLocked = busy || !limits
+  const disabled = !selection || selectionLocked || !model
   return (
-    <main className="analysis-page" id="main-content" tabIndex={-1}>
+    <main className="analysis-page" id="main-content" tabIndex={-1}
+      onDragOver={preventFileNavigation} onDrop={preventFileNavigation}>
       <div className="analysis-intro">
         <h1>Image analysis</h1>
         <p>For academic research. Only dermoscopic images are intended. The output is not a medical diagnosis.</p>
@@ -295,54 +340,92 @@ export function Analysis() {
         <p>Model scores are not diagnostic probabilities.</p>
       </div>
       <div className="analysis-grid">
-        <section className="analysis-panel" aria-labelledby="selection-heading">
+        <section className="analysis-panel selection-panel" aria-labelledby="selection-heading"
+          onDragOver={dragOver} onDrop={dropImage}
+          onDragLeave={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false)
+          }}>
           <h2 id="selection-heading">Select an image</h2>
-          <label htmlFor="dermoscopic-file">Dermoscopic image</label>
-          <input id="dermoscopic-file" type="file" accept="image/jpeg,image/png"
-            onChange={selectImage} disabled={!limits || processing || galleryChoice?.loading} />
-          <p>JPEG or PNG{limits && ` · Up to ${limits.maxBytes.toLocaleString('en-US')} bytes · ${limits.maxWidth} × ${limits.maxHeight} px · ${limits.maxPixels.toLocaleString('en-US')} pixels`}</p>
-          {!connection.checking && !connection.error && !limits && <p>Upload limits are unavailable.</p>}
+          <input ref={input} id="dermoscopic-file" type="file" accept="image/jpeg,image/png"
+            aria-label="Dermoscopic image" hidden onChange={selectImage} disabled={selectionLocked} />
+          <div className={`image-drop${dragging && !selectionLocked ? ' image-drop-active' : ''}`}>
+            {selection
+              ? <figure className="selection-figure">
+                <img className="analysis-preview" src={selection.url} key={selection.url}
+                  width={selection.width} height={selection.height}
+                  alt="Selected image preview" onError={() => previewFailed(selection)} />
+                <figcaption>{selection.format.toUpperCase()} · {selection.width} × {selection.height} px</figcaption>
+              </figure>
+              : <p className="drop-instruction">Drop one JPEG or PNG here</p>}
+            <div className="selection-controls">
+              <button ref={browseButton} className={!selection && limits ? 'button-primary' : undefined}
+                type="button" onClick={browse} disabled={selectionLocked}>
+                {selection ? 'Replace image' : 'Browse files'}
+              </button>
+              {selection && <button type="button" onClick={removeImage} disabled={selectionLocked}>Remove image</button>}
+            </div>
+          </div>
+          <p className="selection-limits">JPEG or PNG
+            {limits && ` · Up to ${(limits.maxBytes / (1024 ** 2)).toFixed(2)} MiB (${limits.maxBytes.toLocaleString('en-US')} bytes) · ${limits.maxWidth} × ${limits.maxHeight} px · ${limits.maxPixels.toLocaleString('en-US')} pixels`}
+          </p>
+          {!connection.checking && !connection.error && !limits &&
+            <p className="analysis-notice" role="status">Upload limits are unavailable. Check the backend before selecting an image.</p>}
           {previewing && <p role="status">Preparing preview…</p>}
-          {selection && <img className="analysis-preview" src={selection.url} key={selection.url}
-            alt="Selected image preview" onError={() => previewFailed(selection)} />}
           {selection?.datasetLabel && <p>Selected dataset label · {classes[selection.datasetLabel]}</p>}
           {error && <p role="alert">{error.message}</p>}
-          <button className="button-primary" type="button" onClick={analyze} disabled={disabled}>
+          <button className={selection ? 'button-primary' : undefined} type="button" onClick={analyze} disabled={disabled}>
             {processing === 'analysis' ? 'Analyzing…' : error?.retry ? 'Retry analysis' : 'Analyze'}
           </button>
           {processing === 'analysis' && <p role="status">Analyzing the selected image…</p>}
         </section>
         <section className="analysis-panel" aria-labelledby="model-heading">
-          <h2 id="model-heading">Active model</h2>
-          {connection.checking && <p role="status">Checking backend…</p>}
-          {connection.error && <p role="alert">{connection.error}</p>}
-          {connection.unavailable && <p>{connection.unavailable}</p>}
-          {model && <dl>
-            <dt>Model</dt><dd>{model.label}</dd>
-            <dt>Architecture</dt><dd>{model.architecture}</dd>
-            <dt>Device</dt><dd>{model.device.toUpperCase()}</dd>
-            {model.fold !== null && <><dt>Fold</dt><dd>{model.fold}</dd></>}
-            {model.epoch !== null && <><dt>Epoch</dt><dd>{model.epoch}</dd></>}
-            <dt>Model ID</dt><dd><code>{model.modelId}</code></dd>
-          </dl>}
-          <button type="button" onClick={reconnect} disabled={connection.checking || processing || galleryChoice?.loading}>Check backend</button>
-          {result && <section>
-            <h2>Classification</h2>
-            <p>Predicted class <strong>{classes[result.predictedClass]}</strong></p>
+          <h2 id="model-heading">Classification</h2>
+          <p className="analysis-announcement" aria-live="polite">
+            {result && processing !== 'analysis' ? `Classification ready: ${classes[result.predictedClass]}.` : ''}
+          </p>
+          {result ? <div className="classification-result">
+            <p className="classification-prediction">Predicted class <strong>{classes[result.predictedClass]}</strong></p>
             <table>
               <caption>Model scores</caption>
               <thead><tr><th scope="col">Class</th><th scope="col">Score</th></tr></thead>
               <tbody>{result.scores.map(({ classId, score }) => <tr key={classId}>
-                <th scope="row">{classes[classId]}</th><td>{score.toFixed(4)}</td>
+                <th scope="row">{classes[classId]}</th>
+                <td>{score.toFixed(4)}<meter min="0" max="1" value={score} aria-hidden="true" /></td>
               </tr>)}</tbody>
             </table>
-          </section>}
+          </div> : <p className="analysis-notice">
+            {processing === 'analysis' ? 'Waiting for classification.' : 'Results appear after you analyze an image.'}
+          </p>}
+          <section className="active-model" aria-labelledby="active-model-heading">
+            <h3 id="active-model-heading">Active model</h3>
+            {connection.checking && <p role="status">Checking backend…</p>}
+            {connection.error && <p role="alert">{connection.error}</p>}
+            {connection.unavailable && <p className="analysis-notice" role="status">{connection.unavailable}</p>}
+            {!connection.checking && !model && <p>Use Check backend to refresh model availability.</p>}
+            {model && <>
+              <p className="model-label">{model.label}</p>
+              <dl className="model-metadata">
+                <div><dt>Architecture</dt><dd>{model.architecture}</dd></div>
+                <div><dt>Device</dt><dd>{model.device.toUpperCase()}</dd></div>
+                {model.fold !== null && <div><dt>Fold</dt><dd>{model.fold}</dd></div>}
+                {model.epoch !== null && <div><dt>Epoch</dt><dd>{model.epoch}</dd></div>}
+                {model.validationMacroAuc !== null && <div><dt>Validation macro AUC</dt><dd>{model.validationMacroAuc.toFixed(4)}</dd></div>}
+                <div className="model-identity"><dt>Model ID</dt><dd><code>{model.modelId}</code></dd></div>
+                <div className="model-identity"><dt>Run ID</dt><dd><code>{model.runId}</code></dd></div>
+              </dl>
+            </>}
+            <button type="button" onClick={reconnect} disabled={connection.checking || busy}>Check backend</button>
+          </section>
         </section>
       </div>
       {selection && result && explanation && <Explanation image={selection} value={explanation}
         classes={classes} locked={Boolean(processing)} onTarget={changeTarget} onMapError={mapFailed} />}
-      <Gallery classes={classes} revision={revision} locked={Boolean(processing || previewing || !limits)}
+      <Gallery classes={classes} revision={revision} locked={selectionLocked}
         choice={galleryChoice} onChoose={chooseGallery} />
     </main>
   )
+}
+
+function preventFileNavigation(event) {
+  if (event.dataTransfer.types?.includes('Files') || event.dataTransfer.files?.length) event.preventDefault()
 }
