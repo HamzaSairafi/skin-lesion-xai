@@ -194,7 +194,7 @@ export function Analysis() {
       const { blob, ...metadata } = await preparePreview(file, connection.limits)
       if (generation.current !== current) return
       objectUrl.current = URL.createObjectURL(blob)
-      setSelection({ ...metadata, file, url: objectUrl.current, datasetLabel: example?.label })
+      setSelection({ ...metadata, file, url: objectUrl.current, datasetLabel: example?.label, galleryId: example?.id })
     } catch (error) {
       if (generation.current === current) {
         if (example) setGalleryChoice({ example, error: error.message })
@@ -345,7 +345,7 @@ export function Analysis() {
           onDragLeave={event => {
             if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false)
           }}>
-          <h2 id="selection-heading">Select an image</h2>
+          <h2 id="selection-heading" tabIndex={-1}>Select an image</h2>
           <input ref={input} id="dermoscopic-file" type="file" accept="image/jpeg,image/png"
             aria-label="Dermoscopic image" hidden onChange={selectImage} disabled={selectionLocked} />
           <div className={`image-drop${dragging && !selectionLocked ? ' image-drop-active' : ''}`}>
@@ -421,7 +421,7 @@ export function Analysis() {
       {selection && result && explanation && <Explanation key={selection.url} image={selection} value={explanation}
         classes={classes} locked={Boolean(processing)} onTarget={changeTarget} onMapError={mapFailed} />}
       <Gallery classes={classes} revision={revision} locked={selectionLocked}
-        choice={galleryChoice} onChoose={chooseGallery} />
+        choice={galleryChoice} selectedId={selection?.galleryId} onChoose={chooseGallery} />
     </main>
   )
 }
