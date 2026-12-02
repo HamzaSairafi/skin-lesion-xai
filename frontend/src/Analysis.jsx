@@ -418,7 +418,7 @@ export function Analysis() {
           </section>
         </section>
       </div>
-      {selection && result && explanation && <Explanation image={selection} value={explanation}
+      {selection && result && explanation && <Explanation key={selection.url} image={selection} value={explanation}
         classes={classes} locked={Boolean(processing)} onTarget={changeTarget} onMapError={mapFailed} />}
       <Gallery classes={classes} revision={revision} locked={selectionLocked}
         choice={galleryChoice} onChoose={chooseGallery} />
