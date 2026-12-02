@@ -98,6 +98,8 @@ Use authorized fixtures or controlled non-private data exclusively. Write screen
 
 ### Navigation lifecycle verification
 
+The project leader authorized Batch 10 to execute T024 while detailed T023 observations are deferred. Keep T023 unchecked and UI-R05 open. Carry the outstanding keyboard and actual screen-reader evidence into final acceptance reconciliation, with the existing worksheet and earlier evidence preserved.
+
 First exercise controlled React unmount and remount for delayed Analyze, Explain and Research replies. Observe request-controller abortion, generation invalidation, rejection of resumed work and page-owned cleanup. Check URL revocation and bitmap closure in the image journeys, including an outstanding decode when applicable.
 
 Separately exercise the following in the compiled app in Edge using the **actual top-bar links**. Use controlled response delays where needed and release delayed responses after leaving the page.
