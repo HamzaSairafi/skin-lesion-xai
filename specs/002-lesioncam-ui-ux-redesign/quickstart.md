@@ -31,7 +31,7 @@ Check the primary checkpoint and activation manifest, their trusted reproduction
 
 ## Build and run
 
-After the redesign is implemented, use the resolved frontend lock. A clean install with npm.cmd --prefix frontend ci is appropriate in the implementation verification environment when confirming lock reproducibility. The technical plan and exact development-only `axe-core@4.13.0` are approved. T003 still requires a clean npm install, an isolated Edge smoke test and verification of production-bundle exclusion. Repeat the bundle check on the integrated build in T020. A working install is sufficient for the walkthrough.
+Use the resolved frontend lock. A clean install with npm.cmd --prefix frontend ci is appropriate in the implementation verification environment when confirming lock reproducibility. T003 verified the clean install, isolated Edge smoke and production-bundle exclusion for development-only `axe-core@4.13.0`. Repeat the bundle check on the integrated build in T020. A working install is sufficient for the walkthrough.
 
 ```powershell
 npm.cmd --prefix frontend run build
@@ -61,7 +61,17 @@ Use the authorized, hashed JPEG and PNG fixture pair, orientation-tagged non-squ
 
 Use an isolated browser profile and block external requests for the tested pages through a local interception harness or a non-loopback proxy block with loopback bypass. Record the configuration, observed request URLs, allowed local origins and blocked external requests. Load both pages directly and complete a real analysis, target change and research inspection while isolation is active. Use only local assets. The baseline Edge probes provide a precedent for local inspection and clean shutdown.
 
-After T003 verification, use the local axe-core script in Edge after rendering each representative UI state. Use the development-only browser harness at `frontend/tests/browser/accessibility.mjs` when T012 is complete. Record the finalized invocation during implementation. Check idle, preview, processing, result, unavailable and partial-failure states, comparison selectors, and expanded/collapsed disclosures. Use valid rendered states and a controlled test harness for states that cannot reliably be reached with the live model.
+With the compiled app running in Flask, run the development-only Edge harness from the repository root in a second PowerShell terminal. Match the origin to the Flask port.
+
+```powershell
+node.exe frontend/tests/browser/accessibility.mjs --origin http://127.0.0.1:5001 --route / --viewport 1440x900 --output accessibility-smoke-analysis.json
+node.exe frontend/tests/browser/accessibility.mjs --origin http://127.0.0.1:5001 --route /research --viewport 390x844 --scheme dark --output accessibility-smoke-research.json
+node.exe frontend/tests/browser/accessibility.mjs --help
+```
+
+The harness reads the installed axe script from disk, verifies the locally served build, and launches Edge with a temporary profile and a loopback debugger. A sandbox may require permission to launch Edge and create its temporary profile. Use `--edge` if Edge is installed at a different path. Reports are written to the ignored redesign evidence directory. Exit status reports harness execution. Check the separate rule outcome and review both violations and incomplete findings.
+
+For T022, use `--state` with `--interactive` to prepare a stable rendered state in visible Edge, or import `runAudit` from a local test driver and use its `beforeNavigate` and `prepare` callbacks for controlled transient states. Assert the intended state before scanning it. Use authorized fixtures or controlled non-private cases. Check idle, preview, processing, result, unavailable and partial-failure states, comparison selectors, and expanded/collapsed disclosures. `--viewport` emulates CSS viewport dimensions. Record actual browser zoom, OS preference, and manual reflow separately during T023.
 
 Under manual testing, record Edge and screen-reader versions, for example Windows Narrator, the spoken labels and state changes, focus order and visibility, interaction outcomes, contrast measurements and target dimensions. Use Tab and Shift+Tab, Enter or Space to activate controls, and the appropriate arrow keys for the chosen selector and opacity controls. Verify that visible focus remains unobscured, status is announced without losing context, and color is never the only cue. Check 320 CSS px reflow, including an equivalent zoom setting, and document any WCAG exceptions for inherently two-dimensional data. Automated and manual checks together provide targeted evidence against [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
 
