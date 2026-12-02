@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [x] CHK005 There are no blocking clarification markers. Three open design or review choices are recorded with a common acceptance floor.
+- [x] CHK005 There are no blocking clarification markers. The five project-leader decisions are recorded in the specification and reflected in its requirements and acceptance criteria.
 - [x] CHK006 Image selection, submission, interpretation, recovery, accessibility and research preservation requirements have observable outcomes.
 - [x] CHK007 The success criteria specify actions, counts, reference values, viewport sizes and verifiable absence of unintended requests.
 - [x] CHK008 The outcomes can be checked without prescribing components, a routing architecture or a charting library.
@@ -31,5 +31,5 @@
 
 ## Notes
 
-- The narrow-screen comparison pattern, dashboard detail density and accessibility review scope are open for team review. Each option retains the specified behavior and scientific evidence.
+- CHK005 was previously unchecked because it still described three choices as open after clarification. The criterion now reflects the five decisions in the [clarification log](../spec.md#clarifications), which preserves the decision history.
 - The constitution requires recorded team approval before planning. This checklist does not record implementation evidence or project approval.
