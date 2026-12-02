@@ -4,7 +4,7 @@
   padding: 1.5rem 1rem 3rem;
 }
 
-.analysis-page > header { max-width: 52rem; }
+.analysis-intro { max-width: 52rem; }
 .analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .analysis-panel { border: 1px solid #b8c8c2; border-radius: 0.5rem; padding: 1rem; }
 .analysis-panel h2 { margin-top: 0; }

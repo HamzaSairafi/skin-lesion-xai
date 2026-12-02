@@ -70,7 +70,7 @@ test('renders historical results, references and limitations after loading', asy
   expect(screen.getByText(/sensitivity to learned model weights/i)).toBeTruthy()
   expect(screen.getByText(/separate from the reproduced checkpoint/i)).toBeTruthy()
   expect(screen.getByText(/academic measurements.*clinical validity/i)).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Analyze' }).getAttribute('href')).toBe('/')
+  expect(screen.getByRole('link', { name: 'Analysis' }).getAttribute('href')).toBe('/')
 })
 
 test.each([

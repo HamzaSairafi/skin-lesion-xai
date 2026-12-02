@@ -231,7 +231,7 @@ export function ResearchDashboard() {
   }
 
   return (
-    <main className="research-dashboard">
+    <main className="research-dashboard" id="main-content" tabIndex={-1}>
       <h1>Historical Run 3 results</h1>
       <p>Five-fold cross-validation of ResNet-50 on pooled ISIC 2017 images. Explanation results use
         held-out predictions and are summarized by ground-truth class.</p>

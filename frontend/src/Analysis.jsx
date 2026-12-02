@@ -287,13 +287,13 @@ export function Analysis() {
   const { limits, model } = connection
   const disabled = !selection || processing || !limits || !model
   return (
-    <main className="analysis-page">
-      <header>
+    <main className="analysis-page" id="main-content" tabIndex={-1}>
+      <div className="analysis-intro">
         <h1>Image analysis</h1>
         <p>For academic research. Only dermoscopic images are intended. The output is not a medical diagnosis.</p>
         <p>Supported classes are {order.map(id => classes[id]).join(', ')}. Arbitrary skin conditions are outside its validated scope.</p>
         <p>Model scores are not diagnostic probabilities.</p>
-      </header>
+      </div>
       <div className="analysis-grid">
         <section className="analysis-panel" aria-labelledby="selection-heading">
           <h2 id="selection-heading">Select an image</h2>
@@ -307,7 +307,7 @@ export function Analysis() {
             alt="Selected image preview" onError={() => previewFailed(selection)} />}
           {selection?.datasetLabel && <p>Selected dataset label · {classes[selection.datasetLabel]}</p>}
           {error && <p role="alert">{error.message}</p>}
-          <button type="button" onClick={analyze} disabled={disabled}>
+          <button className="button-primary" type="button" onClick={analyze} disabled={disabled}>
             {processing === 'analysis' ? 'Analyzing…' : error?.retry ? 'Retry analysis' : 'Analyze'}
           </button>
           {processing === 'analysis' && <p role="status">Analyzing the selected image…</p>}
