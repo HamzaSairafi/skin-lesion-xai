@@ -1,0 +1,581 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "LesionCAM local application",
+    "version": "1.0.0",
+    "description": "Same-origin /api. All analysis responses are no-store. Error messages are safe English text. Class arrays always follow MEL, SK, NV. An explanation-only failure returns 500; partial analysis returns 200 with embedded error. Research sources fail independently with result_missing or result_malformed. No authentication."
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Backend responds even if upload limits or weights are unavailable. Null limits disable uploads.",
+        "responses": {
+          "200": {
+            "description": "Backend responds even if upload limits or weights are unavailable. Null limits disable uploads.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}
+          }
+        }
+      }
+    },
+    "/api/model": {
+      "get": {
+        "summary": "Current model availability and sanitized metadata. Restart after changing model configuration.",
+        "responses": {
+          "200": {
+            "description": "Current model availability and sanitized metadata. Restart after changing model configuration.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ModelStatus"}}}
+          }
+        }
+      }
+    },
+    "/api/gallery": {
+      "get": {
+        "summary": "Six entries; relationship is unknown when active membership is unavailable.",
+        "responses": {
+          "200": {
+            "description": "Six entries; relationship is unknown when active membership is unavailable.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gallery"}}}
+          },
+          "503": {
+            "description": "gallery_unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/research": {
+      "get": {
+        "summary": "Independent historical source outcomes. Manual retry repeats GET and rereads files.",
+        "responses": {
+          "200": {
+            "description": "Independent historical source outcomes. Manual retry repeats GET and rereads files.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Research"}}}
+          }
+        }
+      }
+    },
+    "/api/gallery/{id}/image": {
+      "get": {
+        "summary": "Original authorized sample bytes for preview and multipart resubmission",
+        "parameters": [{"in":"path","name":"id","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {"description":"JPEG or PNG","content":{"image/jpeg":{},"image/png":{}}},
+          "404": {"description":"sample_unknown","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}},
+          "503": {
+            "description": "gallery_unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/analyze": {
+      "post": {
+        "summary": "Classify uploaded bytes and explain the prediction",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {"image":{"type":"string","format":"binary","description":"Exactly one JPEG or PNG file by decoded content."}},
+                "required": ["image"],
+                "additionalProperties": false
+              },
+              "encoding": {"image":{"contentType":"image/jpeg, image/png, application/octet-stream"}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Classification and predicted-target map, empty map, or explanation_failed error.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Analysis"}}}
+          },
+          "400": {
+            "description": "invalid_request (missing, unknown or duplicate field, malformed multipart, invalid target)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "403": {
+            "description": "invalid_request (Host or Origin rejected before parsing)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "413": {
+            "description": "image_too_large (file/body or decoded bounds)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "415": {
+            "description": "unsupported_format (request type or image format)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "422": {
+            "description": "unreadable_image",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "500": {
+            "description": "inference_failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "503": {
+            "description": "model_missing, model_incompatible or limits_unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/explain": {
+      "post": {
+        "summary": "Explain requested target using resubmitted bytes and expected IDs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {"type":"string","format":"binary","description":"Exactly one JPEG or PNG file by decoded content."},
+                  "modelId": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+                  "imageId": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+                  "target": {"type":"string","enum":["MEL","SK","NV"]}
+                },
+                "required": ["image","modelId","imageId","target"],
+                "additionalProperties": false
+              },
+              "encoding": {"image":{"contentType":"image/jpeg, image/png, application/octet-stream"}}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching target map or valid empty map.",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/TargetResult"}}}
+          },
+          "400": {
+            "description": "invalid_request (missing, unknown or duplicate field, malformed multipart, invalid target)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "409": {
+            "description": "model_changed or image_changed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "403": {
+            "description": "invalid_request (Host or Origin rejected before parsing)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "413": {
+            "description": "image_too_large (file/body or decoded bounds)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "415": {
+            "description": "unsupported_format (request type or image format)",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "422": {
+            "description": "unreadable_image",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "500": {
+            "description": "explanation_failed",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          },
+          "503": {
+            "description": "model_missing, model_incompatible or limits_unavailable",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "unsupported_format",
+              "unreadable_image",
+              "image_too_large",
+              "model_missing",
+              "model_incompatible",
+              "limits_unavailable",
+              "model_changed",
+              "image_changed",
+              "inference_failed",
+              "explanation_failed",
+              "gallery_unavailable",
+              "result_missing",
+              "result_malformed",
+              "sample_unknown"
+            ]
+          },
+          "message": {"type":"string"}
+        },
+        "required": ["code","message"],
+        "additionalProperties": false
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {"error":{"$ref":"#/components/schemas/Error"}},
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "Limits": {
+        "type": "object",
+        "properties": {
+          "maxBytes": {"type":"integer","minimum":1},
+          "maxWidth": {"type":"integer","minimum":1},
+          "maxHeight": {"type":"integer","minimum":1},
+          "maxPixels": {"type":"integer","minimum":1}
+        },
+        "required": ["maxBytes","maxWidth","maxHeight","maxPixels"],
+        "additionalProperties": false
+      },
+      "Health": {
+        "type": "object",
+        "properties": {"status":{"const":"ok"},"uploadLimits":{"oneOf":[{"$ref":"#/components/schemas/Limits"},{"type":"null"}]}},
+        "required": ["status","uploadLimits"],
+        "additionalProperties": false
+      },
+      "Model": {
+        "type": "object",
+        "properties": {
+          "modelId": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "label": {"type":"string"},
+          "architecture": {"type":"string"},
+          "runId": {"type":"string"},
+          "fold": {"oneOf":[{"type":"integer","minimum":0,"maximum":4},{"type":"null"}]},
+          "epoch": {"oneOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+          "validationMacroAuc": {"oneOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]},
+          "classes": {"type":"array","prefixItems":[{"const":"MEL"},{"const":"SK"},{"const":"NV"}],"items":false,"minItems":3,"maxItems":3},
+          "device": {"type":"string","enum":["cpu","cuda"]}
+        },
+        "required": ["modelId","label","architecture","runId","fold","epoch","validationMacroAuc","classes","device"],
+        "additionalProperties": false,
+        "description": "Run 3 reproduction supplies fold, epoch and validationMacroAuc. For a future approved profile these fields may be null only when inapplicable and its own selection evidence is documented. modelId identifies the verified artifact and profile together."
+      },
+      "ModelStatus": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {"status":{"const":"ready"},"model":{"$ref":"#/components/schemas/Model"}},
+            "required": ["status","model"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {"status":{"const":"unavailable"},"error":{"$ref":"#/components/schemas/Error"}},
+            "required": ["status","error"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Classification": {
+        "type": "object",
+        "properties": {
+          "predictedClass": {"type":"string","enum":["MEL","SK","NV"]},
+          "scores": {
+            "type": "array",
+            "prefixItems": [
+              {"type":"object","properties":{"classId":{"const":"MEL"},"score":{"type":"number","minimum":0,"maximum":1}},"required":["classId","score"],"additionalProperties":false},
+              {"type":"object","properties":{"classId":{"const":"SK"},"score":{"type":"number","minimum":0,"maximum":1}},"required":["classId","score"],"additionalProperties":false},
+              {"type":"object","properties":{"classId":{"const":"NV"},"score":{"type":"number","minimum":0,"maximum":1}},"required":["classId","score"],"additionalProperties":false}
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": ["predictedClass","scores"],
+        "additionalProperties": false
+      },
+      "Explanation": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {"const":"ok"},
+              "target": {"type":"string","enum":["MEL","SK","NV"]},
+              "width": {"type":"integer","minimum":1},
+              "height": {"type":"integer","minimum":1},
+              "pngBase64": {"type":"string","contentEncoding":"base64","contentMediaType":"image/png"}
+            },
+            "required": ["status","target","width","height","pngBase64"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {"status":{"const":"empty"},"target":{"type":"string","enum":["MEL","SK","NV"]}},
+            "required": ["status","target"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {"const":"error"},
+              "target": {"type":"string","enum":["MEL","SK","NV"]},
+              "error": {"$ref":"#/components/schemas/Error"}
+            },
+            "required": ["status","target","error"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Analysis": {
+        "type": "object",
+        "properties": {
+          "model": {"$ref":"#/components/schemas/Model"},
+          "imageId": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "classification": {"$ref":"#/components/schemas/Classification"},
+          "explanation": {"$ref":"#/components/schemas/Explanation"}
+        },
+        "required": ["model","imageId","classification","explanation"],
+        "additionalProperties": false
+      },
+      "TargetResult": {
+        "type": "object",
+        "properties": {
+          "modelId": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "imageId": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "explanation": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {"const":"ok"},
+                  "target": {"type":"string","enum":["MEL","SK","NV"]},
+                  "width": {"type":"integer","minimum":1},
+                  "height": {"type":"integer","minimum":1},
+                  "pngBase64": {"type":"string","contentEncoding":"base64","contentMediaType":"image/png"}
+                },
+                "required": ["status","target","width","height","pngBase64"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {"status":{"const":"empty"},"target":{"type":"string","enum":["MEL","SK","NV"]}},
+                "required": ["status","target"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["modelId","imageId","explanation"],
+        "additionalProperties": false
+      },
+      "Gallery": {
+        "type": "object",
+        "properties": {
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string"},
+                "source": {"type":"string"},
+                "sourceId": {"type":"string"},
+                "permission": {"type":"string"},
+                "label": {"type":"string","enum":["MEL","SK","NV"]},
+                "fold": {"type":"integer","minimum":0,"maximum":4},
+                "relationship": {"type":"string","enum":["held_out_test","training","validation","unknown"]},
+                "imageUrl": {"type":"string"}
+              },
+              "required": ["id","source","sourceId","permission","label","fold","relationship","imageUrl"],
+              "additionalProperties": false
+            },
+            "minItems": 6,
+            "maxItems": 6
+          }
+        },
+        "required": ["examples"],
+        "additionalProperties": false
+      },
+      "Research": {
+        "type": "object",
+        "properties": {
+          "experiment": {"const":"run3"},
+          "foldCount": {"const":5},
+          "classification": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {"const":"ok"},
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "row": {"type":"string","enum":["0","1","2","3","4","mean","std"]},
+                        "macro_auc": {"type":"number","minimum":0,"maximum":1},
+                        "accuracy": {"type":"number","minimum":0,"maximum":1},
+                        "balanced_accuracy": {"type":"number","minimum":0,"maximum":1},
+                        "byClass": {
+                          "type": "array",
+                          "prefixItems": [
+                            {"type":"object","properties":{"classId":{"const":"MEL"},"auc":{"type":"number","minimum":0,"maximum":1},"recall":{"type":"number","minimum":0,"maximum":1}},"required":["classId","auc","recall"],"additionalProperties":false},
+                            {"type":"object","properties":{"classId":{"const":"SK"},"auc":{"type":"number","minimum":0,"maximum":1},"recall":{"type":"number","minimum":0,"maximum":1}},"required":["classId","auc","recall"],"additionalProperties":false},
+                            {"type":"object","properties":{"classId":{"const":"NV"},"auc":{"type":"number","minimum":0,"maximum":1},"recall":{"type":"number","minimum":0,"maximum":1}},"required":["classId","auc","recall"],"additionalProperties":false}
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3
+                        }
+                      },
+                      "required": ["row","macro_auc","accuracy","balanced_accuracy","byClass"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["status","rows"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {"status":{"const":"error"},"error":{"$ref":"#/components/schemas/Error"}},
+                "required": ["status","error"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "localization": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {"const":"ok"},
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "classId": {"type":"string","enum":["MEL","SK","NV"]},
+                        "n": {"type":"integer","minimum":1},
+                        "energy": {"type":"number","minimum":0,"maximum":1},
+                        "iou": {"type":"number","minimum":0,"maximum":1},
+                        "centre_energy": {"type":"number","minimum":0,"maximum":1},
+                        "centre_iou": {"type":"number","minimum":0,"maximum":1}
+                      },
+                      "required": ["classId","n","energy","iou","centre_energy","centre_iou"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["status","rows"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {"status":{"const":"error"},"error":{"$ref":"#/components/schemas/Error"}},
+                "required": ["status","error"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "faithfulness": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {"const":"ok"},
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "classId": {"type":"string","enum":["MEL","SK","NV"]},
+                        "n": {"type":"integer","minimum":1},
+                        "deletion_auc": {"type":"number","minimum":0,"maximum":1},
+                        "insertion_auc": {"type":"number","minimum":0,"maximum":1},
+                        "deletion_random_auc": {"type":"number","minimum":0,"maximum":1},
+                        "insertion_random_auc": {"type":"number","minimum":0,"maximum":1}
+                      },
+                      "required": ["classId","n","deletion_auc","insertion_auc","deletion_random_auc","insertion_random_auc"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["status","rows"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {"status":{"const":"error"},"error":{"$ref":"#/components/schemas/Error"}},
+                "required": ["status","error"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "curves": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {"const":"ok"},
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "classId": {"type":"string","enum":["MEL","SK","NV"]},
+                        "curve": {"type":"string","enum":["deletion","insertion","deletion_random","insertion_random"]},
+                        "fraction": {"type":"number","minimum":0,"maximum":1},
+                        "p": {"type":"number","minimum":0,"maximum":1}
+                      },
+                      "required": ["classId","curve","fraction","p"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["status","rows"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {"status":{"const":"error"},"error":{"$ref":"#/components/schemas/Error"}},
+                "required": ["status","error"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "sanity": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {"const":"ok"},
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "classId": {"type":"string","enum":["MEL","SK","NV"]},
+                        "block": {"type":"string","enum":["fc","layer4","layer3","layer2","layer1","conv1"]},
+                        "spearman": {"type":"number","minimum":-1,"maximum":1},
+                        "ssim": {"type":"number","minimum":-1,"maximum":1},
+                        "empty": {"type":"number","minimum":0,"maximum":1},
+                        "n": {"type":"integer","minimum":1}
+                      },
+                      "required": ["classId","block","spearman","ssim","empty","n"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["status","rows"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {"status":{"const":"error"},"error":{"$ref":"#/components/schemas/Error"}},
+                "required": ["status","error"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["experiment","foldCount","classification","localization","faithfulness","curves","sanity"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

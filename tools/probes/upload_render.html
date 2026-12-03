@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>LesionCAM upload resource probe</title>
+<style>
+  img, canvas { max-width: 640px; max-height: 480px; image-orientation: none; }
+</style>
+<h1>Upload resource probe</h1>
+<label>Fixture <input id="selection" type="file" accept="image/jpeg,image/png"></label>
+<img id="preview" alt="Selected fixture">
+<canvas id="render" width="1" height="1"></canvas>
+<pre id="status"></pre>
+<script type="module">
+const input = document.querySelector('#selection')
+const preview = document.querySelector('#preview')
+const canvas = document.querySelector('#render')
+const status = document.querySelector('#status')
+const post = (path, body) => fetch(path, {
+  method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+})
+const phase = (caseId, browserPhase) => post('/phase', {caseId, browserPhase})
+const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+async function previewRaster(file, orientation) {
+  if (!(orientation > 1)) return file
+  // Edge auto-orients tagged JPEGs. Omit the EXIF segment in the preview
+  // Blob so its raster matches CAM coordinates. Submit the original File.
+  let offset = 2
+  while (offset + 10 <= file.size) {
+    const header = new Uint8Array(await file.slice(offset, offset + 10).arrayBuffer())
+    const [marker, kind, high, low] = header
+    const end = offset + 2 + (high << 8) + low
+    if (marker !== 255 || kind === 218 || end <= offset + 2 || end > file.size) break
+    if (kind === 225 && String.fromCharCode(...header.slice(4)) === 'Exif\0\0') {
+      return new Blob([file.slice(0, offset), file.slice(end)], {type: file.type})
+    }
+    offset = end
+  }
+  throw Error('Could not isolate tagged JPEG metadata for a raw-raster preview')
+}
+
+async function measure(test, modelId) {
+  const {id, fixture, shape, filename, expect, zero, target, width, height, orientation} = test
+  const outcome = {id, shape, expectedStatus: expect, released: false}
+  let url, original, overlay
+  try {
+    await phase(id, 'before-selection')
+    const source = await fetch(`/fixture/${encodeURIComponent(fixture)}`)
+    if (!source.ok) throw Error('Could not fetch registered probe fixture')
+    const blob = await source.blob()
+    const file = new File([blob], filename || fixture, {type: blob.type})
+    const transfer = new DataTransfer()
+    transfer.items.add(file)
+    input.files = transfer.files
+    input.dispatchEvent(new Event('change'))
+    const selected = input.files[0]
+    if (expect === 200) {
+      const raster = await previewRaster(selected, orientation)
+      url = URL.createObjectURL(raster)
+      preview.src = url
+      await preview.decode()
+      original = await createImageBitmap(raster)
+      if (original.width !== width || original.height !== height) {
+        throw Error(`Unexpected browser bitmap geometry for ${id}: ${original.width}x${original.height}`)
+      }
+      outcome.preview = [width, height]
+      outcome.decodedBitmap = [original.width, original.height]
+      outcome.previewExifRemoved = raster !== selected
+      await paint()
+      await phase(id, 'preview-ready')
+    }
+    const form = new FormData()
+    form.append('image', selected)
+    if (shape === 'explain') {
+      const hash = await crypto.subtle.digest('SHA-256', await selected.arrayBuffer())
+      form.append('modelId', modelId)
+      form.append('imageId', Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, '0')).join(''))
+      form.append('target', target || 'MEL')
+    }
+    await phase(id, 'multipart-send')
+    const response = await fetch(`/measure/${shape}?case=${id}&zero=${zero ? 1 : 0}`, {method: 'POST', body: form})
+    outcome.status = response.status
+    const text = await response.text()
+    await phase(id, 'response-text')
+    const result = JSON.parse(text)
+    if (response.status !== expect) throw Error(`${id} expected ${expect}, received ${response.status}: ${result.error}`)
+    if (!response.ok) {
+      outcome.rejection = result.error
+      return outcome
+    }
+    if (result.width !== width || result.height !== height || result.orientation !== (orientation ?? null)) {
+      throw Error('Overlay geometry or orientation metadata mismatch')
+    }
+    const binary = atob(result.overlay)
+    const bytes = Uint8Array.from(binary, value => value.charCodeAt(0))
+    await phase(id, 'base64-decoded')
+    overlay = await createImageBitmap(new Blob([bytes], {type: 'image/png'}))
+    if (overlay.width !== width || overlay.height !== height) throw Error('PNG geometry mismatch')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    context.drawImage(overlay, 0, 0)
+    const alpha = [[0, 0], [canvas.width - 1, 0], [0, canvas.height - 1],
+      [canvas.width - 1, canvas.height - 1], [canvas.width >> 1, canvas.height >> 1],
+    ].map(([x, y]) => context.getImageData(x, y, 1, 1).data[3])
+    if (result.empty && alpha.some(value => value !== 0)) throw Error('Zero CAM rendered nontransparent pixels')
+    if (zero && !result.empty) throw Error('Controlled zero CAM was not empty')
+    context.clearRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(original, 0, 0)
+    if (test.landmark) {
+      const [red, green, blue] = context.getImageData(2, 2, 1, 1).data
+      if (red < 200 || green > 35 || blue > 35) throw Error(`EXIF raw-raster landmark moved: ${[red, green, blue]}`)
+    }
+    context.drawImage(overlay, 0, 0)
+    await paint()
+    await phase(id, 'composited-native')
+    Object.assign(outcome, {dimensions: [canvas.width, canvas.height], alpha, empty: result.empty,
+      orientation: result.orientation, fileBytes: selected.size, overlayBytes: bytes.byteLength,
+      jsonCharacters: text.length})
+    return outcome
+  } finally {
+    original?.close()
+    overlay?.close()
+    preview.removeAttribute('src')
+    if (url) URL.revokeObjectURL(url)
+    input.value = ''
+    canvas.width = canvas.height = 1
+    await paint()
+    outcome.released = !input.files.length && !preview.hasAttribute('src') && canvas.width === 1
+    await phase(id, 'released')
+  }
+}
+
+const observations = {userAgent: navigator.userAgent, cases: []}
+try {
+  const {cases, modelId} = await (await fetch('/cases')).json()
+  for (const test of cases) {
+    status.textContent = test.id
+    observations.cases.push(await measure(test, modelId))
+  }
+  status.textContent = 'Complete'
+} catch (error) {
+  observations.error = error.message
+  status.textContent = error.stack
+}
+await post('/completed', observations)
+</script>

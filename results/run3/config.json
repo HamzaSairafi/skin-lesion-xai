@@ -1,0 +1,44 @@
+{
+  "data_root": "/tmp/isic2017",
+  "input_root": "/kaggle/input",
+  "raw_dir": "/tmp/isic2017",
+  "work_dir": "/kaggle/working/outputs",
+  "cache_dir": "/tmp/cache",
+  "hash_size": 8,
+  "hash_max_distance": 5,
+  "n_folds": 5,
+  "val_fraction": 0.125,
+  "folds_to_run": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "seed": 42,
+  "cache_size": 256,
+  "image_size": 224,
+  "crop_scale": [
+    0.6,
+    1.0
+  ],
+  "arch": "resnet50",
+  "pretrained": true,
+  "dropout": 0.2,
+  "imbalance": "weighted_ce",
+  "epochs": 40,
+  "batch_size": 32,
+  "lr": 0.0003,
+  "weight_decay": 0.0001,
+  "warmup_epochs": 1,
+  "patience": 12,
+  "select_from_epoch": 5,
+  "amp": true,
+  "num_workers": 4,
+  "label_smoothing": 0.0,
+  "classes": [
+    "MEL",
+    "SK",
+    "NV"
+  ]
+}
