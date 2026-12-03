@@ -6,10 +6,11 @@ An academic research project exploring **explainable AI (XAI)** for dermoscopic 
 
 A classifier can rely on lesion features or incidental artifacts such as a ruler, ink marking, or hair. The completed Run 3 experiment classified dermoscopic images as **melanoma**, **seborrheic keratosis**, or **benign nevus** and used **Grad-CAM** to study regions influencing predictions.
 
-Run 3 measured explanation quality per class:
+Run 3 evaluated explanations by class:
 
-1. **Localization:** Do highlighted regions overlap the expert-annotated lesion?
-2. **Faithfulness:** Do the highlighted regions actually drive the model's output?
+1. **Localization.** Do highlighted regions overlap the expert-annotated lesion?
+2. **Faithfulness.** Do the highlighted regions actually drive the model's output?
+3. **Model randomization.** How do attribution maps change when learned weights are progressively randomized?
 
 The local research dashboard presents the committed classification, localization, faithfulness
 and model randomization results. The analysis page uses one reproduced ResNet-50 checkpoint for
@@ -61,7 +62,11 @@ Implementation tasks, decisions, and progress are tracked in [GitHub Issues](../
 
 ### Local application
 
-The application and offline research have separate entry points.
+LesionCAM runs inference with PyTorch and torchvision in a local Flask process.
+Vite compiles the React interface, and Flask serves both pages, the JavaScript
+and CSS, and the API from one loopback origin. The gallery reads six registered
+local originals. Research reads historical CSV and JSON files independently of
+the model. User images stay in memory for preview and inference.
 
 | Directory | Purpose |
 | --- | --- |
@@ -72,55 +77,123 @@ The application and offline research have separate entry points.
 | `tools/probes/` | Standalone upload and reference inference evidence tools |
 | `outputs/` | Ignored runtime model pairs, trusted evidence and verification records |
 | `specs/001-lesioncam-research-app/` | Approved specification, design, contract and task status |
+| `specs/002-lesioncam-ui-ux-redesign/` | Approved redesign, interaction contracts, tasks and verification guide |
+| `data/`, `cache/`, `frontend/dist/` | Ignored datasets, generated caches and compiled frontend assets |
 
-Use 64-bit Python 3.12 with the matching CPU or CUDA lock and Node 24 with npm.
-The local guide gives the verified installation commands, artifact acquisition
-and digest checks, and the separate research reproduction and acceptance steps.
-Both dependency locks were checked with fresh installs. [Local setup and validation guide](specs/001-lesioncam-research-app/quickstart.md)
+#### Fresh teammate setup
+
+Use 64-bit CPython 3.12, `uv`, Node 24 with npm, and Edge for the verification
+walkthrough. The verified Python version is 3.12.16. Choose one environment
+below, or prepare both for device-specific regressions.
+
+```powershell
+uv venv --python 3.12 .venv-cpu
+$lesionPython = '.\.venv-cpu\Scripts\python.exe'
+uv pip install --index-strategy unsafe-best-match --python $lesionPython --index-url https://pypi.org/simple -r requirements-cpu.txt -r requirements-research.txt -r requirements-test.txt
+```
+
+```powershell
+uv venv --python 3.12 .venv-cuda
+$lesionPython = '.\.venv-cuda\Scripts\python.exe'
+uv pip install --index-strategy unsafe-best-match --python $lesionPython --index-url https://pypi.org/simple -r requirements-cu128.txt -r requirements-research.txt -r requirements-test.txt
+```
+
+Obtain the verified demonstration artifacts from an authorized team copy and
+check the independently supplied digests before use. Stage the Fold 3 activation
+manifest and checkpoint, trusted reproduction manifest and audited splits,
+Gate P report and tolerances, Gate U report and policy, and the six gallery
+originals. These files are local artifacts. The tracked repository supplies
+the gallery manifest and historical result tables. A verified artifact copy
+is sufficient for the demonstration. Use the acquisition and reproduction
+workflow when those artifacts need to be produced. [Feature 001 provisioning guide](specs/001-lesioncam-research-app/quickstart.md#stage-the-demonstration-files)
+
+For the locked frontend installation and build, use:
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+```
 
 #### Run analysis and research locally
 
-For the normal demonstration, use one loopback Flask server. First install the
-locked dependencies and stage the trusted runtime files listed in the local guide.
-Run these commands from the repository root. The [example](.env.example) selects
-Fold 3, the measured upload policy and the curated gallery. Use the CUDA
-interpreter below or substitute `./.venv-cpu/Scripts/python.exe`. Invoking the
-environment's Python directly avoids needing to activate it.
+On a prepared machine, run PowerShell from the repository root as a standard
+user. Use the CUDA interpreter below or substitute
+`./.venv-cpu/Scripts/python.exe`. Build after frontend changes or when
+`frontend/dist/index.html` is missing.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-if (-not (Test-Path frontend/dist/index.html)) {
-    if (-not (Test-Path frontend/node_modules/vite/package.json)) { npm.cmd --prefix frontend ci }
-    npm.cmd --prefix frontend run build
+if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) {
+    $bundledNode = 'outputs/setup/node/node-v24.22.3-win-x64'
+    if (Test-Path "$bundledNode/node.exe") { $env:Path = "$(Resolve-Path $bundledNode);$env:Path" }
 }
+npm.cmd --prefix frontend run build
 & ./.venv-cuda/Scripts/python.exe -m backend
 ```
 
-Edit the root `.env` using plain `NAME=value` lines and repository-relative paths.
-PowerShell environment variables override the file. If port 5001 is occupied,
-reuse the running LesionCAM instance after checking `/api/model`, or change
-`LESIONCAM_PORT` in `.env` to a free port such as 5002 before a fresh launch.
-Use that port for both pages.
+The [root example](.env.example) sets `LESIONCAM_PORT`,
+`LESIONCAM_MODEL_MANIFEST`, `LESIONCAM_UPLOAD_POLICY`, and
+`LESIONCAM_GALLERY_MANIFEST`. Use plain `NAME=value` lines and
+repository-relative paths. PowerShell environment variables take precedence.
+If port 5001 is in use, confirm the listener is the intended demo or select
+another free loopback port, for example `$env:LESIONCAM_PORT = '5016'`.
+Use the chosen port for both pages and checks. Stop the foreground server
+with **Ctrl+C**.
 
-Visit `http://127.0.0.1:5001/research` for the historical dashboard. It runs with
-the committed CSV and JSON files even when the model and upload policy are
-unavailable. Open `http://127.0.0.1:5001/` to preview a JPEG or PNG within the
-limits published by `/api/health`. Missing or invalid policy configuration
-disables selection. Click **Analyze** for the three ordered model scores and
-the predicted class's Grad-CAM. Select MEL, SK or NV to request another
-explanation while keeping the classification. The overlay opacity slider
-changes only the display. A target with no positive attribution has no
-highlights. If an explanation fails, use **Retry explanation**. Successful
-classification remains visible.
+```powershell
+$base = 'http://127.0.0.1:5001'
+Invoke-RestMethod "$base/api/health"
+Invoke-RestMethod "$base/api/model"
+```
+
+The health response lists the measured image limits. The model response should
+be `ready` with validation-selected ResNet-50, Fold 3, epoch 23, and the
+device expected for the chosen environment. For byte-identical build
+reproduction, prepend the workspace-local Node **24.22.3** and npm **11.19.1**
+directory before the build, even when a system Node is already on PATH.
+T025 used system Node **24.19.0** and npm **11.17.0** to run its verification
+scripts against the existing build. The lock and served assets were identical.
+[Exact build and test commands](specs/002-lesioncam-ui-ux-redesign/quickstart.md#build-and-run)
+
+#### Analysis and Research
+
+Open [Analysis](http://127.0.0.1:5001/) and browse for or drop one JPEG or PNG.
+The page shows upload limits before selection. Inspect the preview and use
+**Replace image** or **Remove image** as needed. Selecting a file or one of
+the six gallery entries sends no inference request. **Analyze** submits the
+image and shows the active model, MEL/SK/NV scores in that order, and initial
+Grad-CAM for the predicted class. The gallery's dataset annotation remains
+separate from the prediction.
+
+On wide screens, compare **Original**, **Grad-CAM**, and **Overlay** side by
+side. At narrower widths, use the comparison selector. Changing the
+explanation target sends an Explain request while retaining classification.
+Changing the view or opacity is display-only. An empty attribution shows no
+highlights. An explanation error offers **Retry explanation** while preserving
+the verified classification.
+
+Open [Research](http://127.0.0.1:5001/research) for historical Run 3
+classification, localization, faithfulness, and cascading model-randomization.
+The overview displays headline metrics, limitations, and both unfavorable
+findings before any disclosure opens. The centered Gaussian reference has
+higher IoU for all three classes. SK deletion AUC is worse than random ordering.
+Three class-specific curve charts appear in Faithfulness. Open the disclosures
+for numerical tables, chart equivalents, sources, and methodology. Research remains
+available without a model or upload policy. A missing source gives an
+independent error with retry, and a failed refresh labels retained results.
 
 Model scores are not diagnostic probabilities. Grad-CAM shows positive
 attribution to the selected class score and cannot establish diagnostic
 correctness or clinical validity. Both compiled pages and their assets run
 without external network access after dependencies and artifacts are staged.
 
-For frontend development, keep Flask running and use Vite in a second terminal
-from the repository root. Vite reads the backend port from the shared `.env`.
-If you override that port in PowerShell, set it in both terminals.
+#### Frontend development
+
+Start Flask in terminal 1 using the command above. Start Vite in terminal 2
+from the repository root. Vite proxies API calls to the backend port from the
+shared `.env`. Set the same `LESIONCAM_PORT` in both terminals when overriding
+the file. Vite serves source and hot reload. The one-server Flask launch
+serves the compiled demonstration.
 Open `http://127.0.0.1:5173/` or
 `http://127.0.0.1:5173/research`.
 
@@ -128,9 +201,9 @@ Open `http://127.0.0.1:5173/` or
 npm.cmd --prefix frontend run dev
 ```
 
-If Node is absent from PATH on the verification machine, prepend the installed
-`node-v24*` directory under `outputs/setup/node/` in the Vite terminal.
-Use the [manual testing checklist](docs/manual-testing.md) for the walkthrough.
+Use the same Node PATH fallback in the Vite terminal if needed and stop it with
+**Ctrl+C**. The [manual testing guide](docs/manual-testing.md) includes a
+short project-leader demonstration sequence and a reusable checklist.
 
 #### Stage and use the curated gallery
 
@@ -183,19 +256,50 @@ From the matching environment, run the controlled suite, then run the artifact
 suite after staging the authorized references and both checkpoints.
 
 ```powershell
+$env:LESIONCAM_EXPECT_DEVICE = 'cpu'
 & .\.venv-cpu\Scripts\python.exe -m pytest backend/tests -m 'not artifact' -q
 & .\.venv-cpu\Scripts\python.exe -m pytest backend/tests -m artifact -q
-npm.cmd --prefix frontend test -- --run
+Remove-Item Env:LESIONCAM_EXPECT_DEVICE
+npm.cmd --prefix frontend test -- --run --maxWorkers=1
 ```
 
-Run the same backend suites with the CUDA interpreter for device-specific parity.
+For CUDA parity, use the CUDA interpreter and set `LESIONCAM_EXPECT_DEVICE`
+to `cuda`. Use a new, writable workspace-local `--basetemp` if pytest's
+default Windows temporary folder is inaccessible.
 Environment and lock records are in `outputs/setup/`. Final evidence includes
 `outputs/verification/demo.md`, `results.json`, and `acceptance.md`.
 
 Spec Kit tracks work from the approved specification through planning, task
 execution and verification. Follow the `After` prerequisites in the
 [task list](specs/001-lesioncam-research-app/tasks.md) and leave incomplete
-work unchecked.
+work unchecked. [Redesign tasks and verification](specs/002-lesioncam-ui-ux-redesign/tasks.md)
+
+#### Startup troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| `model_missing` | Inspect the effective `LESIONCAM_MODEL_MANIFEST` and its relative checkpoint path. Stage any absent trusted files, then restart Flask. |
+| `model_incompatible` | Use the selected environment and verify read access, the activation manifest's link to the independently trusted reproduction manifest, and the checkpoint SHA-256. Earlier Windows failures affected `outputs/models/run3-reproduced/`, `outputs/models/replacement-check/`, and `outputs/reproductions/run3-repro/manifest.json`. Targeted read access for the normal account resolved them. |
+| CUDA initialization fails | Check `torch.cuda.is_available()` in the CUDA environment and inspect driver readiness. A CPU-only PyTorch installation reports CPU. A failure during CUDA initialization can leave the model unavailable. The verified CPU environment is an explicit alternative for a CPU demo. |
+| Port is occupied, or Node is unavailable | Check the listener or choose a free port for Flask and its Vite proxy. Inspect `Get-Command node.exe,npm.cmd` and use the local fallback above when installed. |
+| Compiled page is unavailable | Build `frontend/dist` with the locked toolchain. Check health separately to distinguish build and server failures. |
+| Gallery or uploads unavailable | Check gallery originals and manifest or the upload-policy file and its Gate U report. A gallery error leaves eligible local uploads available. An invalid policy disables image selection. Research reads the recorded files independently. |
+
+For a failed activation, inspect the effective manifest and check the digest
+in standard-user PowerShell before restarting.
+
+```powershell
+$manifest = $env:LESIONCAM_MODEL_MANIFEST
+if (-not $manifest) { $manifest = 'outputs/models/run3-reproduced/manifest.json' }  # Set this to the path in .env if customized.
+$activation = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+$checkpoint = Join-Path (Split-Path -Parent $manifest) $activation.artifactPath
+Get-FileHash -LiteralPath $checkpoint -Algorithm SHA256
+$activation.artifactDigest
+```
+
+The [quickstart verification command](specs/002-lesioncam-ui-ux-redesign/quickstart.md#prepare-the-existing-baseline)
+also checks the trusted reproduction linkage and profile. Ask for targeted read
+access to any file that fails the standard-user check.
 
 ## Team
 

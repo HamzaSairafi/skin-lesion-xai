@@ -1,10 +1,10 @@
 # UI/UX Redesign Validation Quickstart
 
-This guide specifies verification for the approved redesign, to be performed during implementation and acceptance. The [baseline quickstart](../001-lesioncam-research-app/quickstart.md) remains authoritative for provisioning and reproducing the application. The [manual-testing checklist](../../docs/manual-testing.md) supplies the original end-to-end walkthrough.
+Use this guide to reproduce the compiled demonstration and review the redesign evidence. The [baseline quickstart](../001-lesioncam-research-app/quickstart.md) governs provisioning, authorized artifact staging and research reproduction. The [manual-testing guide](../../docs/manual-testing.md) includes the project-leader demonstration sequence.
 
 ## Prepare the existing baseline
 
-Use PowerShell from the repository root on the Windows demonstration machine. Use the verified Python 3.12 CPU and CUDA environments, Node 24.22.3, npm 11.19.1, the tracked locks and the existing installed dependencies. Check Node and npm on PATH. If needed, use the verified bundled local Node directory for this terminal session.
+Use standard-user PowerShell from the repository root. For a fresh machine, install the locked Python 3.12 CPU and/or CUDA environment using the [Feature 001 setup](../001-lesioncam-research-app/quickstart.md#prepare-the-machine), and stage the [verified demonstration files](../001-lesioncam-research-app/quickstart.md#stage-the-demonstration-files). Run `npm.cmd --prefix frontend ci` with Node 24 and npm to install the locked frontend dependencies. An existing verified installation can be reused.
 
 ```powershell
 if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) {
@@ -29,23 +29,52 @@ LESIONCAM_GALLERY_MANIFEST=gallery/manifest.json
 
 Check the primary checkpoint and activation manifest, their trusted reproduction manifest, Gate P report and frozen tolerances, Gate U report and policy, the six registered gallery assets and their split provenance, and the committed historical results. For real-artifact tests also retain the Gate P fixture registry, fixture bytes and reference captures, replacement activation, and the authorized upload boundary fixtures. Use the baseline guide for any missing verified prerequisite. Keep datasets, weights and generated evidence in their existing ignored locations.
 
-## Build and run
-
-Use the resolved frontend lock. A clean install with npm.cmd --prefix frontend ci is appropriate in the implementation verification environment when confirming lock reproducibility. T003 verified the clean install, isolated Edge smoke and production-bundle exclusion for development-only `axe-core@4.13.0`. Repeat the bundle check on the integrated build in T020. A working install is sufficient for the walkthrough.
-
 ```powershell
-npm.cmd --prefix frontend run build
-.\.venv-cuda\Scripts\python.exe -m backend
+$lesionPython = '.\.venv-cuda\Scripts\python.exe'
+& $lesionPython -c "import sys, torch, torchvision; print(sys.version.split()[0], torch.__version__, torchvision.__version__, torch.cuda.is_available())"
+& $lesionPython -c "from pathlib import Path; from backend.inference import validate_activation; from tools.run3_artifacts import digest; a,p,_,_=validate_activation(Path('outputs/models/run3-reproduced/manifest.json')); assert digest(p)==a['artifactDigest']; print(a['modelId'], a['profileDigest'], a['artifactDigest'])"
+Get-FileHash -Algorithm SHA256 outputs/config/upload-policy.json
 ```
 
-For CPU launch, use .\.venv-cpu\Scripts\python.exe -m backend instead. Open http://127.0.0.1:5001/ and http://127.0.0.1:5001/research in Microsoft Edge. Use the existing single-request loopback launcher. Verify the reported Fold 3 model and actual device, measured policy, and independent historical research route. For hot reload keep Flask running and use npm.cmd --prefix frontend run dev in a second terminal from the repository root. Use the Flask-hosted build for offline acceptance.
+## Build and run
+
+For exact build reproduction, put Node **24.22.3** and npm **11.19.1** first on PATH. On the prepared machine this is a workspace-local installation. A teammate can point PATH to an equivalent installation elsewhere. T020 used the pinned pair to compile the integrated application. T025 used the system pair, Node **24.19.0** and npm **11.17.0**, for resource verification against the already compiled Flask assets. The package lock and served bytes were unchanged. T026 reproduced the final assets with the pinned pair.
+
+```powershell
+$env:Path = "$(Resolve-Path 'outputs/setup/node/node-v24.22.3-win-x64');$env:Path"
+Get-Command node.exe,npm.cmd
+node.exe --version
+npm.cmd --version
+npm.cmd --prefix frontend run build
+& .\.venv-cuda\Scripts\python.exe -m backend
+```
+
+Use `& .\.venv-cpu\Scripts\python.exe -m backend` for a CPU launch. Flask binds to loopback, serves one request at a time, and stays in the foreground until **Ctrl+C**. Check for a listener before choosing a port. For example, `Get-NetTCPConnection -LocalPort 5001 -State Listen -ErrorAction SilentlyContinue` reports a listener when present. Choose another available port with `LESIONCAM_PORT` if needed. The documentation smoke used port 5016 while keeping the normal configuration intact.
+
+```powershell
+$base = 'http://127.0.0.1:5001'
+Invoke-RestMethod "$base/api/health"
+Invoke-RestMethod "$base/api/model"
+```
+
+Open [Analysis](http://127.0.0.1:5001/) and [Research](http://127.0.0.1:5001/research) on the effective port. Confirm `ready`, ResNet-50, Fold 3, epoch 23, class order MEL/SK/NV, the expected CUDA or CPU device, and validation macro AUC `0.9024071728930442`. The selected model ID is `65a961d9c02c388b50c9229cd500beae825520d9dafd2dcad0c630f005b300c6`. The checkpoint SHA-256 is `a1fcaf35ee9dc7fa86fef63d6a16b9d6d92fac911379666afa7c5b096c10c73e`. Follow the [startup troubleshooting table](../../README.md#startup-troubleshooting) for unavailable dependencies or model activation.
+
+### Development mode
+
+Keep Flask running in terminal 1. From the root in terminal 2, run the following command. When overriding the port, use the same `LESIONCAM_PORT` in both terminals. Vite reads the common root `.env` by default.
+
+```powershell
+npm.cmd --prefix frontend run dev
+```
+
+Open [Analysis](http://127.0.0.1:5173/) or [Research](http://127.0.0.1:5173/research) on the Vite server for hot reload. Verify `http://127.0.0.1:5173/api/model` returns the intended backend. Stop both foreground processes individually. Use the Flask-hosted build for offline acceptance.
 
 ## Run regressions
 
 Run controlled and real-artifact tests in both verified environments and preserve exit codes and counts. Verify that the artifact suites execute on the requested device.
 
 ```powershell
-npm.cmd --prefix frontend test -- --run
+npm.cmd --prefix frontend test -- --run --maxWorkers=1
 $env:LESIONCAM_EXPECT_DEVICE = 'cpu'
 .\.venv-cpu\Scripts\python.exe -m pytest backend/tests -m 'not artifact' -q
 .\.venv-cpu\Scripts\python.exe -m pytest backend/tests -m artifact -q
@@ -57,6 +86,8 @@ Remove-Item Env:LESIONCAM_EXPECT_DEVICE
 
 Use the authorized, hashed JPEG and PNG fixture pair, orientation-tagged non-square fixture, and existing Gate U at-limit and over-limit samples. Recheck frozen CPU/CUDA classification and map parity, all six gallery/upload pairs, and model replacement. Perform unavailable-model, policy, gallery and research-source checks with isolated configuration or copies. Restore and verify Fold 3 and the unchanged policy and gallery before finishing. Keep controlled backend failures in the test harness.
 
+If Windows denies access to pytest's default temp location, add a new writable `--basetemp` under the ignored evidence directory, for example `--basetemp outputs/verification/ui-redesign/local-pytest-run1`. Use different locations for separate runs when preserving evidence. The existing artifact report records the executed CPU/CUDA suites and frozen residuals.
+
 ## Verify the built UI in Edge
 
 Use an isolated browser profile and block external requests for the tested pages through a local interception harness or a non-loopback proxy block with loopback bypass. Record the configuration, observed request URLs, allowed local origins and blocked external requests. Load both pages directly and complete a real analysis, target change and research inspection while isolation is active. Use only local assets. The baseline Edge probes provide a precedent for local inspection and clean shutdown.
@@ -64,8 +95,8 @@ Use an isolated browser profile and block external requests for the tested pages
 With the compiled app running in Flask, run the development-only Edge harness from the repository root in a second PowerShell terminal. Match the origin to the Flask port.
 
 ```powershell
-node.exe frontend/tests/browser/accessibility.mjs --origin http://127.0.0.1:5001 --route / --viewport 1440x900 --output accessibility-smoke-analysis.json
-node.exe frontend/tests/browser/accessibility.mjs --origin http://127.0.0.1:5001 --route /research --viewport 390x844 --scheme dark --output accessibility-smoke-research.json
+node.exe frontend/tests/browser/accessibility.mjs --origin http://127.0.0.1:5001 --route / --viewport 1440x900 --output local-audit-analysis.json
+node.exe frontend/tests/browser/accessibility.mjs --origin http://127.0.0.1:5001 --route /research --viewport 390x844 --scheme dark --output local-audit-research.json
 node.exe frontend/tests/browser/accessibility.mjs --help
 ```
 
@@ -138,3 +169,21 @@ Log identity comparison outcomes without retaining transient upload identifiers 
 | SC-009 | Record both device regressions and added frontend behavioral and accessibility coverage. Include actual numerical residuals, gallery equivalence, replacement and restoration, policy identity and cleanup. Recheck the representative maximum-size path in the compiled UI on Edge and compare resource headroom with the existing Gate U evidence |
 
 Save new reports under the ignored outputs/verification/ui-redesign/ directory. Record tested revision and build digests, environments, model/profile and fixture identities, frozen tolerance and policy digests, gallery identity, test outcomes and limitations. Keep baseline verification evidence intact. Keep uploaded-image bytes, local filenames and transient user-image identities out of reports, browser persistence and application logs. Record authorized fixture identifiers only where needed for reproducibility.
+
+## Demonstration evidence and remaining acceptance
+
+Look under `outputs/verification/ui-redesign/` on the verification machine or in the team's authorized evidence copy.
+
+| Verification | Evidence |
+| --- | --- |
+| Build and installation | `frontend.json`, `t026-toolchain.json`, `t026-documentation.json` |
+| Scientific parity and replacement | `artifacts.json`, `rendered-responses.json` |
+| Historical fidelity | `research-values.json` and the final-build reconciliation in `accessibility-verification.json` |
+| Offline compiled app | `offline-edge.json` and `screenshots/offline/` |
+| Gate U headroom and cleanup | `resources.json` and its linked Windows, Edge and CUDA samples |
+| Targeted accessibility | `accessibility-edge.json`, `accessibility-verification.json`, and the deferred `accessibility-manual.md` |
+| Final reconciliation | `acceptance.md` and `results.json` |
+
+The verified build digest is `c075eec31bce21660f783760ecd13065a8924c50ab97e2cce7380faa94ea1e25`. Offline checks used browser-scoped blocking with loopback retained. Gate U reported three representative maximum-size cycles. Its polling can miss short peaks and WDDM did not expose per-process VRAM totals. These results describe the tested machine and workload.
+
+The application is ready for an academic demonstration. The scheduling deferral leaves T023 and UI-R05 open. The detailed manual keyboard and actual screen-reader observations remain required for T027 and full specification acceptance.
