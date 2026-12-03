@@ -16,3 +16,14 @@ kaggle.json
 .env
 .env.*
 !.env.example
+
+# Local credentials, private logs, temporary files, and additional model weights
+id_rsa
+id_ed25519
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.tmp
+*.safetensors

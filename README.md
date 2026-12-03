@@ -28,10 +28,15 @@ Run 3 pooled the **2,750 dermoscopic images** from the official training (2,000)
 | Benign nevus | 1,843 |
 | **Total** | **2,750** |
 
-- [ISIC 2017 challenge dataset](https://isic-challenge-data.s3.amazonaws.com/2017/)
 - Run 3 matched images, labels and masks by image ID.
 
-**Dataset files will not be committed to this repository.**
+The official ISIC 2017 distributions used here are listed under CC0. The
+repository includes historical results, an example overlay figure containing
+ISIC imagery, and the gallery provenance manifest. Dataset archives, staged
+gallery originals, pretrained initialization weights, and trained checkpoints
+are provisioned locally. Some demonstration files require an authorized team
+copy. Follow the [Feature 001 provisioning guide](specs/001-lesioncam-research-app/quickstart.md#stage-the-demonstration-files)
+to acquire or verify the applicable inputs. [ISIC 2017 catalog](https://challenge.isic-archive.com/data/#2017) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## Historical Run 3 methods
 
@@ -58,7 +63,7 @@ model randomization. The settings and results are recorded in
 
 ## Project Management
 
-Implementation tasks, decisions, and progress are tracked in [GitHub Issues](../../issues).
+Implementation tasks, decisions, and progress are recorded in [the feature specifications](specs/).
 
 ### Local application
 
@@ -309,6 +314,34 @@ Computer Science & Artificial Intelligence Department — Selected Topics I (202
 - Hamza Sairafi
 - Mohammed Ebrahim Omar
 - Badr Mousa Alyasi
+
+## Citation and attribution
+
+Use the [software citation](CITATION.cff) and record the Git revision you used.
+The historical Run 3 research source is pinned at
+`77ef5b31058d3a253b830feba12da2fad7eb0f77`. Follow the [reproduction guide](specs/001-lesioncam-research-app/quickstart.md)
+for recorded inputs, settings, and artifact verification.
+
+- Codella et al., *Skin Lesion Analysis Toward Melanoma Detection*, ISIC 2017 challenge. [arXiv:1710.05006](https://arxiv.org/abs/1710.05006)
+- He et al., *Deep Residual Learning for Image Recognition*, ResNet. [arXiv:1512.03385](https://arxiv.org/abs/1512.03385)
+- Selvaraju et al., *Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization*. [arXiv:1610.02391](https://arxiv.org/abs/1610.02391)
+
+## Software license
+
+The team's original software and its associated software documentation are
+distributed under the [MIT license](LICENSE). Third-party software, datasets,
+research outputs and model weights have separate terms. See the
+[third-party notices](THIRD_PARTY_NOTICES.md) for attribution and scope.
+
+## Verification status
+
+The compiled application was verified for academic demonstration. The
+recorded evidence includes 87 frontend tests, 274 backend test executions
+per device on CPU and CUDA, the offline browser walkthrough, and the measured
+maximum-size upload workflow. The 34 targeted automated accessibility scans
+reported zero violations. Detailed manual keyboard and screen-reader evidence
+remains incomplete. The redesign is at 25 of 27 tasks, with T023 and T027
+open. [Redesign verification guide](specs/002-lesioncam-ui-ux-redesign/quickstart.md) · [Task status](specs/002-lesioncam-ui-ux-redesign/tasks.md)
 
 ## Disclaimer
 

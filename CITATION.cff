@@ -1,0 +1,14 @@
+cff-version: "1.2.0"
+message: "If you use this software, please cite it using this information and record the Git revision you used."
+title: "Where Does the Model Look? Explaining Skin Lesion Classification"
+type: software
+abstract: "LesionCAM is academic research software for three-class dermoscopic lesion classification with ResNet-50 and Grad-CAM. It includes a local demonstration and a dashboard for historical localization, faithfulness, and model-randomization results."
+license: MIT
+authors:
+  - given-names: Hamza
+    family-names: Sairafi
+  - given-names: Mohammed Ebrahim
+    family-names: Omar
+  - given-names: Badr Mousa
+    family-names: Alyasi
+repository-code: https://github.com/HamzaSairafi/skin-lesion-xai
